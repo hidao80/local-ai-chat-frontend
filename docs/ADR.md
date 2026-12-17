@@ -169,6 +169,10 @@ Generated from `git log` (full history, 2026-02-08 → 2026-09-26). Each record 
 
 **Update-008 (2026-11-23, `574db68`)**: `test.yml` gained a `quint` job that runs `quint:typecheck`, `quint:test` and `quint:run` on `ubuntu-slim` and caches Quint's downloaded Rust evaluator (`~/.quint`, keyed on `bun.lock`) with the SHA-pinned `actions/cache`. `detect-changes.sh` selects it when `specs/quint/` changes, or whenever every job is selected (dependency, tooling or CI changes). `test-result` now also waits for it (ADR-026).
 
+**Update-009 (2026-11-28, `6655964`, `0fdae56`)**: Dependabot bumped `biomejs/setup-biome` from v2.7.1 to v2.8.0 (SHA-pinned) in `lint.yml` (`6655964`). Separately it bumped `@biomejs/biome` from 2.6.8 to 2.6.9, so `bun.lock` now has 2.6.9 (`0fdae56`). Neither commit changed the action's `version: 2.6.8` input, although its comment says to keep it in sync with `@biomejs/biome` in `bun.lock`. As of `1f61e88`, CI therefore lints with Biome 2.6.8 while `bun run lint` uses 2.6.9. This is an open inconsistency, not a decision.
+
+**Update-010 (2026-12-17, `7a494e9`)**: `lint.yml`'s `version` input was bumped to 2.6.9, so CI and `bun run lint` use the same Biome again and the inconsistency in Update-009 is resolved. The sync between the two values is still kept by hand; Dependabot bumps `bun.lock` but not this input.
+
 ---
 
 ## ADR-010: Documentation restructuring — relocation of docs and AI-agent config
@@ -475,6 +479,8 @@ Each fix follows the same pattern:
 
 `known-bugs.spec.ts` was removed once every finding was fixed (`9bfbd0b`). At this point the F1 and F3 fixes still relied on FIFO IndexedDB completion; ADR-027 removes that assumption.
 
+**Update-003 (2026-12-12, `e1bb220`)**: Dependabot bumped `@informalsystems/quint` from `^0.33.1` to `^0.35.0`. The new version depends on `tar ^7.5.13`, which `1f61e88` then overrides to `^8.0.2` (ADR-029 Update-001). The commits do not show that `quint:test` or `quint:run` were run against the overridden `tar` (Unverified).
+
 ---
 
 ## ADR-027: Serialize IndexedDB requests per database — give up after a timeout
@@ -528,6 +534,21 @@ Each of these tests waits out the real 5 s timeout, which makes it slower (about
 
 ---
 
+## ADR-029: `overrides` in `package.json` — force versions of transitive dependencies
+
+**Date**: 2026-10-11 (initial commit `9bff0bc` onward)
+**Status**: Accepted
+
+**Context**: Some transitive dependencies are pinned by their parent packages to versions the project does not want, and the parents have not released a fix. Under pnpm the project used `pnpm-workspace.yaml` overrides for the same purpose (ADR-007). After the move to bun (ADR-012), no override mechanism was in use.
+
+**Decision**: `package.json` gained a top-level `overrides` field, which bun applies and records in `bun.lock` (`9bff0bc`). Its first entry is `postcss-selector-parser: ^7.1.6`. `@tailwindcss/typography@0.5.20` declares an exact `6.0.10`, so the override forces a new major version on it. The commit message does not give the reason; it may be an audit finding (Unverified).
+
+**Consequences**: The overridden packages run outside the ranges their parents declare, and the commits do not show that these combinations were tested (Unverified). Every override has to be reviewed again when its parent is bumped, and dropped once the parent accepts a fixed version. Dependabot does not remove overrides by itself.
+
+**Update-001 (2026-12-17, `1f61e88`)**: `tar` was overridden to `^8.0.2` to fix audit vulnerabilities. Its only dependent is `@informalsystems/quint@0.35.0` (ADR-026 Update-003), which asks for `tar ^7.5.13`, so this is also a major-version override. `bun.lock` now resolves `tar@8.1.9`, which dropped `minipass`, `minizlib`, `chownr` and `@isaacs/fs-minipass` from the lockfile; `cross-spawn` moved from 7.0.6 to 7.1.1 in the same commit.
+
+---
+
 ## Summary table
 
 | ADR | Decision | Status |
@@ -560,5 +581,6 @@ Each of these tests waits out the real 5 s timeout, which makes it slower (about
 | 026 | Executable Quint specs (chat sessions, settings persistence) | Accepted |
 | 027 | IndexedDB requests serialized per database, with a timeout | Accepted |
 | 028 | Docker files under `docker/`, build context at the root | Accepted |
+| 029 | `package.json` `overrides` for transitive dependencies | Accepted |
 
-a861ea9dff0efa493b9dc621d5b724a6b50dfa6f
+7a494e99d5cdb2d1aec4119dfb4d0043b081539c
