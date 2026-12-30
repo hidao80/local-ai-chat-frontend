@@ -173,6 +173,10 @@ Generated from `git log` (full history, 2026-02-08 → 2026-09-26). Each record 
 
 **Update-010 (2026-12-17, `7a494e9`)**: `lint.yml`'s `version` input was bumped to 2.6.9, so CI and `bun run lint` use the same Biome again and the inconsistency in Update-009 is resolved. The sync between the two values is still kept by hand; Dependabot bumps `bun.lock` but not this input.
 
+**Update-011 (2026-12-26, `efffb81`)**: Dependabot bumped `@biomejs/biome` from 2.6.9 to 2.6.12 in `bun.lock` (merged in `91e03b9`) and, as Update-010 anticipated, did not change `lint.yml`'s `version: 2.6.9` input. As of `14e570d`, CI therefore lints with Biome 2.6.9 while `bun run lint` uses 2.6.12. The inconsistency described in Update-009 is open again; it is a side effect of the manual sync, not a decision.
+
+**Update-012 (2026-12-30, `17bdc5a`)**: The hand-kept sync was dropped: `lint.yml` no longer passes a `version` input to `biomejs/setup-biome`. With the input omitted, the pinned v2.8.0 action looks for the version in the project's lockfiles first, so CI uses the `@biomejs/biome` version locked in `bun.lock` (2.6.12) and follows Dependabot bumps without a second edit. This resolves the inconsistency in Update-011. The trade-off is that the version now depends on the action's detection: if it could not read `bun.lock`, it would fall back to the `package.json` range, then to the `$schema` version in `biome.json`, then to the latest release. The same commit updated that `$schema` URL from 2.6.8 to 2.6.12; it is still updated by hand.
+
 ---
 
 ## ADR-010: Documentation restructuring — relocation of docs and AI-agent config
@@ -583,4 +587,4 @@ Each of these tests waits out the real 5 s timeout, which makes it slower (about
 | 028 | Docker files under `docker/`, build context at the root | Accepted |
 | 029 | `package.json` `overrides` for transitive dependencies | Accepted |
 
-7a494e99d5cdb2d1aec4119dfb4d0043b081539c
+17bdc5a1a8bc11965b04b753d511e7bca8a33739
