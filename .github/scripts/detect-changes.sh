@@ -19,7 +19,7 @@ fi
 matches() { grep -Eq "$2" <<<"$1"; }
 
 # Dependency, tooling and CI changes can affect every job
-if matches "$files" '^(package\.json|bun\.lock|\.npmrc|bunfig\.toml|\.github/(workflows/test\.yml|actions/|scripts/))'; then
+if matches "$files" '^(package\.json|bun\.lock|mise\.toml|\.npmrc|bunfig\.toml|\.github/(workflows/test\.yml|actions/|scripts/))'; then
   all=true
 fi
 
@@ -57,10 +57,17 @@ if [ "$all" = true ] || matches "$files" '^specs/quint/'; then
   quint=true
 fi
 
+# Docker image build (dependency and toolchain changes are covered by "all")
+docker=false
+if [ "$all" = true ] || matches "$files" '^docker/'; then
+  docker=true
+fi
+
 {
   echo "base=$base"
   echo "typecheck=$typecheck"
   echo "unit=$unit"
   echo "e2e=$e2e"
   echo "quint=$quint"
+  echo "docker=$docker"
 } >>"$out"

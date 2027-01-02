@@ -5,17 +5,20 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_call:
 
 permissions:
   contents: read
 
-# A newer push to the same PR makes the running checks obsolete; never cancel runs on main/develop
+# A newer push to the same PR makes the running checks obsolete;
+# any other run gets a group of its own, so it is never canceled, not even while pending
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decide from the changed files which of the jobs below are needed (see the script for the rules)
+  # Decide from the changed files which of the jobs below are needed
+  # (see the script for the rules)
   changes:
     runs-on: ubuntu-slim
     outputs:
@@ -24,9 +27,11 @@ jobs:
       unit: ${{ steps.detect.outputs.unit }}
       e2e: ${{ steps.detect.outputs.e2e }}
       quint: ${{ steps.detect.outputs.quint }}
+      docker: ${{ steps.detect.outputs.docker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - id: detect
         run: bash .github/scripts/detect-changes.sh
@@ -40,6 +45,8 @@ jobs:
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       # The root tsconfig only has project references, so build mode is what type-checks the app
       - run: bunx tsc -b
@@ -51,11 +58,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0 # vitest --changed needs the base commit
       - uses: ./.github/actions/setup
       - name: Unit tests (only those affected by the change)
         if: needs.changes.outputs.unit == 'related'
-        run: bun run test:run --changed ${{ needs.changes.outputs.base }} --passWithNoTests
+        run: bun run test:run --changed "$BASE" --passWithNoTests
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
       - name: Unit tests (all)
         if: needs.changes.outputs.unit == 'all'
         run: bun run test:run
@@ -65,12 +75,15 @@ jobs:
     if: needs.changes.outputs.e2e != '[]'
     # Needs the system libraries Chromium links against
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         project: ${{ fromJSON(needs.changes.outputs.e2e) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -86,7 +99,9 @@ jobs:
       - name: Install Chromium system dependencies
         if: steps.browsers.outputs.cache-hit == 'true'
         run: bunx playwright install-deps chromium
-      - run: bunx playwright test --project=${{ matrix.project }}
+      - run: bunx playwright test --project="$PROJECT"
+        env:
+          PROJECT: ${{ matrix.project }}
       - name: Upload Playwright report
         if: failure() && !env.ACT
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -98,9 +113,12 @@ jobs:
   quint:
     needs: changes
     if: needs.changes.outputs.quint == 'true'
-    runs-on: ubuntu-slim
+    # ubuntu-slim stops jobs after 15 minutes, which the simulations can exceed
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       # Quint downloads its Rust evaluator into ~/.quint on first use; the Quint version is locked in bun.lock
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -112,9 +130,21 @@ jobs:
       - run: bun run quint:run
       - run: bun run quint:run:unordered
 
+  # Releases build the image in build.yml, so this only checks it before one
+  docker:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true' && github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f docker/Dockerfile .
+
   # Single check to require in branch protection: jobs skipped by "changes" count as passed
   test-result:
-    needs: [changes, typecheck, unit, e2e, quint]
+    needs: [changes, typecheck, unit, e2e, quint, docker]
     if: always()
     runs-on: ubuntu-slim
     steps:
