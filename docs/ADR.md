@@ -191,6 +191,15 @@ Generated from `git log` (full history, 2026-02-08 → 2026-09-26). Each record 
 
 **Update-015 (2027-01-02, GitHub repository setting, not in any commit)**: `main` is now a protected branch that requires the `test-result` check from GitHub Actions. Administrators are exempt at the user's request, so the maintainer can still push directly; for them a failing test does not block a push or merge. Reviews and an up-to-date branch are not required, lint and audit are not required checks, and force pushes and branch deletion are disallowed. Renaming the `test-result` job requires updating this setting, or pull requests will wait for a check that never reports.
 
+**Update-016 (2027-01-02, `9aa35d4`)**: Pushing `main` together with its release tag ran lint, audit and test twice on the same commit: once called by `build.yml` and once for the branch. The branch run now skips them.
+
+- **Check**: the new reusable workflow `release-tag.yml` looks for a `vX.Y.Z` tag on the pushed commit with `git ls-remote --tags`. `lint.yml`, `audit.yml` and `test.yml` call it first and skip their jobs if there is one. Pull requests and the tag run itself are always checked, and nothing is skipped when the tags cannot be read.
+- **Which run is kept**: the tag run, because the image build waits for its lint and test jobs.
+- **Limits**: `main` and the tag have to be pushed together (`git push --follow-tags`). If `main` is pushed first, the tag may not exist yet when the check runs, and everything runs twice as before. The tag pattern has to stay in step with `build.yml`. Every other run waits for one more short job.
+- **Branch protection**: `test-result` still reports, and counts the skipped jobs as passed (Update-015).
+
+The branch push of `9aa35d4` itself, which had no tag, ran every check and passed. The skipping has not been seen on GitHub yet; the check was only tried locally against the repository's real tags.
+
 ---
 
 ## ADR-010: Documentation restructuring — relocation of docs and AI-agent config
@@ -299,6 +308,14 @@ Two unused, unreferenced source files (`src/App.css`, `src/utils/maked.js` — b
 
 **Update-002 (2026-09-26, `93787ac`)**: `README.md` switched to `npx local-ai-chat-frontend` as well, so README and the landing page now agree. Version commits (`1.1.0` through `1.2.7`) followed; the history does not record the npm publishing step itself.
 
+**Update-003 (2027-01-02, `c9366c0`, `1f5c86b`, `b8d49b0`, `0c3a022`, `6dc3776`, `d246a6d`)**: The landing page was brought in line with the app and revised at the user's request. `docs/DESIGN.md` describes the resulting rules.
+
+- **Languages**: Chinese was split into Simplified (`zh-Hans`) and Traditional (`zh-Hant`), which makes seven languages. A saved `zh` choice becomes Simplified.
+- **Fonts and emoji**: the page uses Noto fonts and Noto Emoji images, so it looks the same on every system and does not rely on Microsoft fonts. The Japanese and Chinese fonts are loaded only when that language is shown. They come from jsDelivr at fixed versions instead of being kept in the repository, because the user did not want to redistribute the fonts with a licence file. The page therefore contacts that CDN; the app itself loads no fonts from it.
+- **Colors**: accents are flat colors instead of CSS gradients.
+- **Lighthouse**: every category reached 100 when measured locally; the user accepts 91 or more. The page stays hidden until its texts are in place, so that nothing shifts, and is shown anyway when JavaScript is off.
+- **Screenshots**: they are now WebP files in `docs/` instead of GitHub attachments, and have to be retaken when the UI changes.
+
 ---
 
 ## ADR-015: `bin/start.js` on-demand build — abandon `bunx` for direct git-ref execution
@@ -330,6 +347,8 @@ Two unused, unreferenced source files (`src/App.css`, `src/utils/maked.js` — b
 **Decision**: `94b3184` removed the `import typography from '@tailwindcss/typography'` line and the `plugins: [typography]` array from `tailwind.config.js`, leaving `src/index.css`'s `@plugin` directive as the single registration point. `tailwind.config.js` is kept only for `content` globs and `theme.extend`.
 
 **Consequences**: One source of truth for plugin registration, avoiding any risk of double-invocation. `tailwind.config.js` is still present (not fully removed) because it still supplies `content`/`theme` — this is expected under v4's config model, not a leftover.
+
+**Update-001 (2027-01-02, `ba12928`)**: The plugin was registered, but chat messages did not use its `prose` classes, so Tailwind's reset left Markdown lists without markers and headings unstyled. `Chat.tsx` now applies them through `MARKDOWN_CLASSES`. Only paragraphs keep `pre-wrap`; on the whole message it also showed the newlines between HTML tags as blank lines. Long code lines scroll inside the reply instead of widening the chat. Three functional tests in `chat.spec.ts` cover this. Checked in Chromium only.
 
 ---
 
@@ -680,4 +699,4 @@ Each of these tests waits out the real 5 s timeout, which makes it slower (about
 | 031 | Dates formatted with date-fns in the app's language | Accepted |
 | 032 | Stored API keys encrypted with Web Crypto | Accepted |
 
-6ac45b1b8d93df3703fb1dbc9ff23b28d98c0ad3
+9aa35d4b8605f3d867365cd40cabc482a9ac2056
