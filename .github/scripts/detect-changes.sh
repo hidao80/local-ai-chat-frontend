@@ -27,7 +27,7 @@ fi
 config='tsconfig[^/]*\.json$|vite\.config\.ts$|tailwind\.config\.js$|postcss\.config\.js$'
 
 typecheck=false
-if [ "$all" = true ] || matches "$files" "^(src/|$config)"; then
+if [ "$all" = true ] || matches "$files" "^(src/|tests/e2e/|playwright\.config\.ts$|$config)"; then
   typecheck=true
 fi
 
