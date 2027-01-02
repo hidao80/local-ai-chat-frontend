@@ -8,6 +8,7 @@ import {
   mockLmStudio,
   openLmStudioSettings,
   sessionItem,
+  storedSessions,
   waitForIdbGate,
 } from "./app";
 
@@ -30,9 +31,37 @@ export async function startSending(page: Page, text: string) {
   await input.press("Enter");
 }
 
-/** Wait for a reply to be processed and saved after its response arrived. */
-export async function settle(page: Page) {
-  await page.waitForTimeout(300);
+/**
+ * Wait until the app has handled the pending reply: it has issued its save (if
+ * any) and the message box is usable again.
+ */
+export async function replyHandled(page: Page) {
+  await expect(page.getByPlaceholder("Type a message...")).toBeEnabled();
+}
+
+/** Wait until the stored session titled `title` has `count` messages. */
+export async function waitForSavedMessages(
+  page: Page,
+  title: RegExp,
+  count: number,
+) {
+  await expect
+    .poll(
+      async () =>
+        (await storedSessions(page)).find((s) => title.test(s.title))?.messages
+          .length,
+    )
+    .toBe(count);
+}
+
+/** Wait until React has rendered what happened so far and the browser has painted it. */
+export async function afterRender(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
 }
 
 /**
@@ -67,7 +96,7 @@ export async function deleteThenFinishReply(
   await expect(sessionItem(page, FIRST)).toHaveCount(0);
   reply.release();
   await replied;
-  await settle(page);
+  await replyHandled(page);
 }
 
 /** Reload, go to the chat view and open the session titled `title`. */

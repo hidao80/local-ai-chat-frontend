@@ -48,6 +48,17 @@ test.describe("Production server (bin/start.js)", () => {
       if (m.text().includes("Content Security Policy"))
         violations.push(m.text());
     });
+    // Violations that the app catches (e.g. a probing `new Function`) only fire this event
+    await page.exposeFunction("reportViolation", (v: string) =>
+      violations.push(v),
+    );
+    await page.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (e) =>
+        (
+          window as unknown as { reportViolation: (v: string) => void }
+        ).reportViolation(`${e.violatedDirective} ${e.blockedURI}`),
+      );
+    });
     const mock = await mockLmStudio(page, {
       models: [{ key: "google/gemma-4-e4b", allowed_options: ["off", "on"] }],
       reply: "**hello** from the model",

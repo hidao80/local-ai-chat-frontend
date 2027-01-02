@@ -4,7 +4,9 @@ import {
   mockLmStudio,
   openLmStudioSettings,
   sendChatMessage,
+  storedSessions,
 } from "./support/app";
+import { afterRender } from "./support/findings";
 
 const MODELS = [{ key: "google/gemma-3-12b" }];
 
@@ -27,38 +29,17 @@ test.describe("Chat", () => {
   }) => {
     await mockLmStudio(page, { models: MODELS });
     await openLmStudioSettings(page);
-    const readSessions = () =>
-      page.evaluate(
-        () =>
-          new Promise<{ createdAt: number; updatedAt: number }[]>(
-            (resolve, reject) => {
-              const req = indexedDB.open("chat-history", 1);
-              req.onsuccess = () => {
-                const all = req.result
-                  .transaction("sessions", "readonly")
-                  .objectStore("sessions")
-                  .getAll();
-                all.onsuccess = () => {
-                  req.result.close();
-                  resolve(all.result);
-                };
-              };
-              req.onerror = () => reject(req.error);
-            },
-          ),
-      );
 
     await sendChatMessage(page, "first");
-    await expect.poll(async () => (await readSessions()).length).toBe(1);
-    const [first] = await readSessions();
+    await expect.poll(async () => (await storedSessions(page)).length).toBe(1);
+    const [first] = await storedSessions(page);
 
-    await page.waitForTimeout(50);
     await sendChatMessage(page, "second");
     await expect
-      .poll(async () => (await readSessions())[0].updatedAt)
+      .poll(async () => (await storedSessions(page))[0].updatedAt)
       .toBeGreaterThan(first.updatedAt);
 
-    const [second] = await readSessions();
+    const [second] = await storedSessions(page);
     expect(second.createdAt).toBe(first.createdAt);
   });
 
@@ -105,9 +86,16 @@ test.describe("Chat", () => {
 
     await sendChatMessage(page, "hello");
     await expect(page.getByText("styled")).toBeVisible();
-    await page.waitForTimeout(500);
 
-    expect(external).toEqual([]);
+    // A load started now is reported after any that the reply started
+    const probe = "https://attacker.test/probe.png";
+    const probed = page.waitForRequest(probe);
+    await afterRender(page);
+    await page.evaluate((src) => {
+      new Image().src = src;
+    }, probe);
+    await probed;
+    expect(external).toEqual([probe]);
     // External images are shown as click-to-open links
     const link = page.getByRole("link", { name: "🖼 chart" });
     await expect(link).toHaveAttribute("href", leak);

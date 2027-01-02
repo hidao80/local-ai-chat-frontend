@@ -3,6 +3,7 @@ import {
   installIdbGate,
   LM_STUDIO,
   mockLmStudio,
+  mockOtherOrigins,
   openLmStudioSettings,
   releaseIdbGate,
   reloadWithIdbOpenHung,
@@ -10,7 +11,6 @@ import {
 } from "./support/app";
 import {
   reloadWithConfigLoadHeld,
-  settle,
   storeLmStudioKey,
   toChat,
 } from "./support/findings";
@@ -94,8 +94,11 @@ test.describe("Config loading", () => {
 
     await releaseIdbGate(page, 0);
     await expect(page.locator("#provider")).toHaveValue("lmstudio");
-    await toChat(page);
-    await settle(page);
+    await toChat(page); // saves the config
+    expect(await storedConfig(page)).toMatchObject({
+      provider: "lmstudio",
+      apiKeys: { lmstudio: "stored-key" },
+    });
     await page.reload();
     await expect(page.locator("#provider")).toHaveValue("lmstudio");
     await expect(page.locator("#apikey")).toHaveValue("stored-key");
@@ -171,14 +174,9 @@ for (const endpoint of ["localhost:1234", "llm-server"]) {
 }
 
 test.describe("Insecure endpoint warning", () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, baseURL }) => {
     // Keep requests to the entered endpoints inside the test
-    await page.route(/^https?:\/\/(?!localhost:5173)/, (route) =>
-      route.fulfill({
-        headers: { "Access-Control-Allow-Origin": "*" },
-        json: { data: [] },
-      }),
-    );
+    await mockOtherOrigins(page, baseURL);
     await page.goto("/");
     await page.locator("#provider").selectOption("lmstudio");
   });

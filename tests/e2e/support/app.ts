@@ -172,6 +172,15 @@ export async function mockOllama(
   });
 }
 
+/** Answer every request to another origin than the app's own with an empty model list. */
+export async function mockOtherOrigins(page: Page, baseURL = "") {
+  const { origin } = new URL(baseURL);
+  await page.route(
+    (url) => url.protocol.startsWith("http") && url.origin !== origin,
+    (route) => route.fulfill({ headers: CORS_HEADERS, json: { data: [] } }),
+  );
+}
+
 /** Encode `reply` as an OpenAI-compatible SSE stream split into two deltas, with usage. */
 function toSse(reply: string): string {
   const half = Math.ceil(reply.length / 2);
@@ -433,11 +442,21 @@ export async function reloadWithIdbOpenHung(page: Page, db: string) {
   await page.reload();
 }
 
-/** Titles of the sessions stored in the `chat-history` IndexedDB database. */
-export function storedSessionTitles(page: Page) {
+type StoredSession = {
+  title: string;
+  messages: unknown[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+/**
+ * The sessions stored in the `chat-history` IndexedDB database. A save or delete
+ * the app has already issued finishes first, because transactions run in order.
+ */
+export function storedSessions(page: Page) {
   return page.evaluate(
     () =>
-      new Promise<string[]>((resolve, reject) => {
+      new Promise<StoredSession[]>((resolve, reject) => {
         const open = indexedDB.open("chat-history");
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
@@ -449,11 +468,16 @@ export function storedSessionTitles(page: Page) {
           all.onerror = () => reject(all.error);
           all.onsuccess = () => {
             db.close();
-            resolve(all.result.map((s: { title: string }) => s.title));
+            resolve(all.result);
           };
         };
       }),
   );
+}
+
+/** Titles of the {@link storedSessions}. */
+export async function storedSessionTitles(page: Page) {
+  return (await storedSessions(page)).map((s) => s.title);
 }
 
 /** The config record stored in the `ai-chat-config` IndexedDB database, or undefined. */

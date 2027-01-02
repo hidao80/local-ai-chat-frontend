@@ -3,11 +3,12 @@ import {
   LM_STUDIO,
   mockLmStudio,
   mockOllama,
+  mockOtherOrigins,
   OLLAMA,
   openLmStudioSettings,
   sendChatMessage,
 } from "./support/app";
-import { settle } from "./support/findings";
+import { afterRender } from "./support/findings";
 
 const NEW_ENDPOINT = "http://llm.example.test:1234";
 const OPENAI_MODELS = "https://api.openai.com/v1/models";
@@ -24,14 +25,12 @@ function recordModelRequests(page: Page) {
 }
 
 test.describe("API key protection", () => {
-  test("does not request partially typed endpoints", async ({ page }) => {
+  test("does not request partially typed endpoints", async ({
+    page,
+    baseURL,
+  }) => {
     // Keep requests to partially typed hosts inside the test and only record that they happened
-    await page.route(/^https?:\/\/(?!localhost:5173)/, (route) =>
-      route.fulfill({
-        headers: { "Access-Control-Allow-Origin": "*" },
-        json: { data: [] },
-      }),
-    );
+    await mockOtherOrigins(page, baseURL);
     // Register the LM Studio mock last so it takes precedence over the catch-all route
     await mockLmStudio(page, { models: [{ key: "google/gemma-3-12b" }] });
     await openLmStudioSettings(page);
@@ -41,7 +40,7 @@ test.describe("API key protection", () => {
     const endpoint = page.locator("#endpoint");
     await endpoint.fill("");
     await endpoint.pressSequentially(NEW_ENDPOINT);
-    await page.waitForTimeout(300);
+    await afterRender(page);
     // Before committing, nothing is requested except the already committed endpoint (LM Studio)
     const beforeCommit = requests
       .map((r) => new URL(r.url()).origin)
@@ -199,8 +198,12 @@ test.describe("API key protection", () => {
     );
     releaseOpenAi();
     await openAiResponse;
-    // Nothing should change; give a stale handler time to write its config back
-    await page.waitForTimeout(300);
+    // Nothing should change; this later fetch ends after a stale handler has read its list
+    await page.evaluate(
+      async (url) => (await fetch(url)).json(),
+      OPENAI_MODELS,
+    );
+    await afterRender(page);
     await expect(page.locator("#provider")).toHaveValue("lmstudio");
     await expect(page.locator("#endpoint")).toHaveValue(LM_STUDIO);
     await expect(page.locator("#model")).toHaveValue("google/gemma-3-12b");
@@ -217,12 +220,11 @@ test.describe("API key protection", () => {
     await apiKey.pressSequentially("lm-secret");
     await apiKey.press("Tab");
     await expect(apiKey).toHaveValue("lm-secret");
-    await settle(page);
 
-    const sentKeys = await Promise.all(
-      mock.requests.map((r) => r.headerValue("authorization")),
-    );
-    expect(sentKeys).toContain("Bearer lm-secret");
+    const readSentKeys = () =>
+      Promise.all(mock.requests.map((r) => r.headerValue("authorization")));
+    await expect.poll(readSentKeys).toContain("Bearer lm-secret");
+    const sentKeys = await readSentKeys();
     expect(
       sentKeys.filter((k) => k !== null && k !== "Bearer lm-secret"),
     ).toEqual([]);

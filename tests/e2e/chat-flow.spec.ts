@@ -16,13 +16,15 @@ import {
   waitForIdbGate,
 } from "./support/app";
 import {
+  afterRender,
   askFirstQuestion,
   deleteThenFinishReply,
   FIRST,
   REPLY,
   reopenAfterReload,
-  settle,
+  replyHandled,
   toChat,
+  waitForSavedMessages,
 } from "./support/findings";
 
 const MODELS = [{ key: "google/gemma-3-12b" }];
@@ -74,7 +76,7 @@ test.describe("Chat flow", () => {
 
     release();
     await replied;
-    await page.waitForTimeout(300);
+    await replyHandled(page);
 
     // The new chat stays empty
     await expect(page.getByText("answer for first")).toHaveCount(0);
@@ -85,30 +87,35 @@ test.describe("Chat flow", () => {
     await expect(page.getByText("answer for first")).toBeVisible();
   });
 
-  test("does not send on the Enter that confirms IME input (B3)", async ({
-    page,
-  }) => {
-    const mock = await mockLmStudio(page, { models: MODELS });
-    await openLmStudioSettings(page);
-    await page.getByRole("button", { name: "To Chat →" }).click();
-    const input = page.getByPlaceholder("Type a message...");
-    await input.fill("にほんご");
+  for (const [browser, init] of [
+    ["most browsers", { isComposing: true }],
+    ["Safari", { keyCode: 229 }],
+  ] as const) {
+    test(`does not send on the Enter that confirms IME input in ${browser} (B3)`, async ({
+      page,
+    }) => {
+      const mock = await mockLmStudio(page, { models: MODELS });
+      await openLmStudioSettings(page);
+      await page.getByRole("button", { name: "To Chat →" }).click();
+      const input = page.getByPlaceholder("Type a message...");
+      await input.fill("にほんご");
 
-    await input.dispatchEvent("keydown", {
-      key: "Enter",
-      code: "Enter",
-      isComposing: true,
-      bubbles: true,
+      await input.dispatchEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        ...init,
+        bubbles: true,
+      });
+      await afterRender(page);
+      expect(mock.chatBodies).toHaveLength(0);
+      await expect(input).toHaveValue("にほんご");
+
+      const replied = page.waitForResponse(`${LM_STUDIO}/v1/chat/completions`);
+      await input.press("Enter");
+      await replied;
+      expect(mock.chatBodies).toHaveLength(1);
     });
-    await page.waitForTimeout(300);
-    expect(mock.chatBodies).toHaveLength(0);
-    await expect(input).toHaveValue("にほんご");
-
-    const replied = page.waitForResponse(`${LM_STUDIO}/v1/chat/completions`);
-    await input.press("Enter");
-    await replied;
-    expect(mock.chatBodies).toHaveLength(1);
-  });
+  }
 
   test("updates the history list without reloading all sessions", async ({
     page,
@@ -156,6 +163,7 @@ test.describe("Chat flow", () => {
     first.release();
     await replied;
     await expect(page.getByText(REPLY)).toBeVisible();
+    await waitForSavedMessages(page, FIRST, 2);
     await reopenAfterReload(page, FIRST);
     await expect(page.getByText(REPLY)).toHaveCount(1);
   });
@@ -191,9 +199,10 @@ test.describe("Chat flow", () => {
     page,
   }) => {
     await installIdbGate(page);
+    await page.clock.install();
     const first = deferred();
     const { replied } = await askFirstQuestion(page, [first]);
-    await settle(page); // let the question's save finish before arming the gate
+    await waitForSavedMessages(page, FIRST, 1);
 
     // Hold the first delete's completion; the row stays listed meanwhile
     const removal = await armIdbGate(page, "chat-history", "readwrite");
@@ -204,12 +213,12 @@ test.describe("Chat flow", () => {
     await hangIdbOpens(page, "chat-history");
     await releaseIdbGate(page, removal);
     await expect(sessionItem(page, FIRST)).toHaveCount(0);
-    await page.waitForTimeout(6_000); // past runInStore's 5 s timeout
+    await page.clock.fastForward(6_000); // past runInStore's 5 s timeout
     await hangIdbOpens(page, null);
 
     first.release();
     await replied;
-    await settle(page);
+    await replyHandled(page);
     expect(await storedSessionTitles(page)).toEqual([]);
   });
 
@@ -225,14 +234,17 @@ test.describe("Chat flow", () => {
     const load = await armIdbGate(page, "chat-history", "readonly");
     await sessionItem(page, FIRST).click();
     await waitForIdbGate(page, load);
-    // The reply finishes and is saved while the load is still in flight
+    // The reply finishes while the load is still in flight
     first.release();
     await firstReplied;
-    await settle(page);
+    await replyHandled(page);
+    // Still the empty new chat, so the load really is being held
+    await expect(page.getByText("No messages yet")).toBeVisible();
     await releaseIdbGate(page, load);
+    await expect(page.getByText("No messages yet")).toHaveCount(0);
 
     await sendChatMessage(page, "second question");
-    await settle(page);
+    await waitForSavedMessages(page, FIRST, 4);
     await reopenAfterReload(page, FIRST);
     await expect(page.getByText("second question")).toBeVisible();
     await expect(page.getByText(REPLY)).toHaveCount(2);
@@ -246,7 +258,7 @@ test.describe("Chat flow", () => {
     await openLmStudioSettings(page);
     await sendChatMessage(page, "first question");
     await expect(page.getByText(REPLY)).toBeVisible();
-    await settle(page); // let the reply's save finish before arming the gate
+    await waitForSavedMessages(page, FIRST, 2);
 
     // Delete the current session; hold the delete's completion
     const removal = await armIdbGate(page, "chat-history", "readwrite");
@@ -255,9 +267,11 @@ test.describe("Chat flow", () => {
     await page.getByRole("button", { name: "+ New Chat" }).click();
     await sendChatMessage(page, "next question");
     await expect(page.getByText(REPLY)).toBeVisible();
+    // Still listed, so the delete really is being held
+    await expect(sessionItem(page, FIRST)).toBeVisible();
 
     await releaseIdbGate(page, removal);
-    await settle(page);
+    await expect(sessionItem(page, FIRST)).toHaveCount(0);
     await expect(page.getByText("No messages yet")).toHaveCount(0);
     await expect(page.getByText(REPLY)).toBeVisible();
   });
