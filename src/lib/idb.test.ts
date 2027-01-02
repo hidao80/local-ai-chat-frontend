@@ -22,6 +22,7 @@ describe("idb", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe("ensureObjectStore", () => {
@@ -174,6 +175,24 @@ describe("idb", () => {
       lateOpen(db);
       await new Promise((resolve) => setTimeout(resolve, 10));
       expect(close).toHaveBeenCalled();
+    });
+
+    it("gives up after 5 s by default", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const settled = vi.fn();
+      runInStore(
+        () => new Promise<IDBPDatabase>(() => {}),
+        STORE_NAME,
+        "readonly",
+        (store) => store.get("key"),
+      ).catch(settled);
+
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "TimeoutError" }),
+      );
     });
 
     it("aborts a transaction that does not finish in time, without effect", async () => {

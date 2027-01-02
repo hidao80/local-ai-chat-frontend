@@ -11,9 +11,10 @@ describe("notifyStorageError", () => {
     await i18n.changeLanguage("en");
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
+    await i18n.changeLanguage("en");
   });
 
   it("shows a translated error toast with a resolution hint", () => {
@@ -43,7 +44,6 @@ describe("notifyStorageError", () => {
         description: "ページを再読み込みして、もう一度お試しください。",
       }),
     );
-    await i18n.changeLanguage("en");
   });
 
   it("does not show the raw error message", () => {

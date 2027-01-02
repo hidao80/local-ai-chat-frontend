@@ -25,11 +25,18 @@ function bodyOf(request: ReturnType<typeof buildChatRequest>) {
 }
 
 /** A response whose body arrives in the given chunks, like a real stream. */
-function streamed(chunks: string[], contentType: string): Response {
+function streamed(
+  chunks: (string | Uint8Array<ArrayBuffer>)[],
+  contentType: string,
+): Response {
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
-      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      for (const chunk of chunks) {
+        controller.enqueue(
+          typeof chunk === "string" ? encoder.encode(chunk) : chunk,
+        );
+      }
       controller.close();
     },
   });
@@ -149,6 +156,21 @@ describe("readChatResponse", () => {
     expect(result.generationSeconds).toBeGreaterThan(0);
   });
 
+  it("reads characters whose bytes are split across chunks", async () => {
+    const bytes = new TextEncoder().encode(
+      'data: {"choices":[{"delta":{"content":"こんにちは🧠"}}]}\n\n',
+    );
+    // One byte per chunk splits every multibyte character
+    const res = streamed(
+      Array.from(bytes, (byte) => Uint8Array.of(byte)),
+      "text/event-stream",
+    );
+    const result = await readChatResponse(res, "lmstudio", () => {}, {
+      startedAt: 0,
+    });
+    expect(result.content).toBe("こんにちは🧠");
+  });
+
   it("throws on an error event in the SSE stream", async () => {
     const res = streamed(
       ['data: {"error":{"message":"model crashed"}}\n\n'],
@@ -185,6 +207,33 @@ describe("readChatResponse", () => {
       completionTokens: 30,
       generationSeconds: 2,
     });
+  });
+
+  it("reads a last NDJSON line that has no newline", async () => {
+    const res = streamed(
+      [
+        '{"message":{"content":"Hi"},"done":false}\n',
+        '{"message":{"content":"!"},"done":true,"eval_count":2}',
+      ],
+      "application/x-ndjson",
+    );
+    const result = await readChatResponse(res, "ollama", () => {}, {
+      startedAt: 0,
+    });
+    expect(result).toMatchObject({ content: "Hi!", completionTokens: 2 });
+  });
+
+  it("throws on an error line in the NDJSON stream", async () => {
+    const res = streamed(
+      [
+        '{"message":{"content":"Hi"},"done":false}\n',
+        '{"error":"model crashed"}\n',
+      ],
+      "application/x-ndjson",
+    );
+    await expect(
+      readChatResponse(res, "ollama", () => {}, { startedAt: 0 }),
+    ).rejects.toThrow("model crashed");
   });
 
   it("reads a plain JSON reply from servers that ignore stream", async () => {

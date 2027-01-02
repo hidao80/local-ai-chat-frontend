@@ -125,6 +125,7 @@ describe("configStorage", () => {
         ...config,
         model: 1,
         dark: "yes",
+        reasoningEffort: "max",
         apiKeys: { ollama: "secret", openai: 5 },
         systemPrompts: { a: "keep", b: null },
       });
@@ -133,6 +134,7 @@ describe("configStorage", () => {
         endpoint: config.endpoint,
         provider: "ollama",
         lang: "ja",
+        reasoningEffort: "medium",
         apiKeys: { ollama: "secret" },
         systemPrompts: { a: "keep" },
       });
@@ -150,6 +152,14 @@ describe("configStorage", () => {
       const loaded = await loadConfigFromDB();
       expect(loaded?.saveApiKeys).toBe(false);
       expect(loaded?.sendApiKey?.ollama).toBe(false);
+    });
+
+    it("turns off only the invalid per-provider key switch", async () => {
+      await storeRaw({ ...config, sendApiKey: { ollama: "x", openai: true } });
+      expect((await loadConfigFromDB())?.sendApiKey).toEqual({
+        ollama: false,
+        openai: true,
+      });
     });
 
     it.each([
