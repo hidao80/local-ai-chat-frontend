@@ -1,5 +1,5 @@
 # Build stage
-FROM jdxcode/mise:2026.11.3-debian AS builder
+FROM jdxcode/mise:2026.12.18-debian AS builder
 WORKDIR /app
 # Toolchain (Node.js, Bun) from mise.toml; trust the project config so mise loads it
 ENV MISE_TRUSTED_CONFIG_PATHS=/app
