@@ -22,6 +22,21 @@ import { notifyStorageError } from "../lib/notifyStorageError";
 import { ChatSidebar } from "./ChatSidebar";
 import { Minimap } from "./Minimap";
 
+/**
+ * Typography for rendered Markdown, which Tailwind's reset leaves unstyled.
+ * Only paragraphs keep line breaks: elsewhere `pre-wrap` would also show the
+ * newlines between HTML tags as blank lines.
+ */
+const MARKDOWN_CLASSES = [
+  "prose prose-slate max-w-none break-words leading-relaxed text-inherit",
+  "prose-p:my-3 prose-p:whitespace-pre-wrap",
+  "prose-ul:my-3 prose-ol:my-3 prose-li:my-1 prose-li:marker:text-current prose-pre:my-3",
+  "[&>:first-child]:mt-0 [&>:last-child]:mb-0",
+  "prose-headings:mt-4 prose-headings:mb-2",
+  "prose-h1:text-xl prose-h2:text-lg prose-h3:text-base",
+  "prose-code:before:content-none prose-code:after:content-none",
+].join(" ");
+
 /** Chat view: message list, session sidebar, minimap, and the send/stream loop against the configured LLM endpoint. */
 export function Chat({
   config,
@@ -259,7 +274,7 @@ export function Chat({
       />
 
       {/* Main chat area */}
-      <div className="flex flex-col flex-1 relative">
+      <div className="flex flex-col flex-1 min-w-0 relative">
         <div className="border-b border-slate-100 px-4 py-3 flex items-center gap-3 dark:border-slate-700">
           {/* Hamburger menu (mobile) */}
           <button
@@ -336,14 +351,13 @@ export function Chat({
                       ? t("you")
                       : `${t("ai")}${m.model ? ` (${msgProviderName}: ${m.model}${m.reasoningEffort ? `/${m.reasoningEffort}` : ""})` : ""}`}
                   </div>
-                  <div className="whitespace-pre-wrap break-words leading-relaxed">
-                    <span
-                      // biome-ignore lint/security/noDangerouslySetInnerHtml: content is sanitized via DOMPurify.sanitize() inside renderMarkdown() before rendering.
-                      dangerouslySetInnerHTML={{
-                        __html: renderMarkdown(m.content),
-                      }}
-                    />
-                  </div>
+                  <div
+                    className={`${MARKDOWN_CLASSES} ${isUser ? "prose-invert" : "dark:prose-invert"}`}
+                    // biome-ignore lint/security/noDangerouslySetInnerHtml: content is sanitized via DOMPurify.sanitize() inside renderMarkdown() before rendering.
+                    dangerouslySetInnerHTML={{
+                      __html: renderMarkdown(m.content),
+                    }}
+                  />
                   {!isUser && (m.tokensPerSecond || m.timestamp) && (
                     <div className="text-xs text-slate-400 dark:text-slate-500 mt-2 pt-2 border-t border-slate-200 dark:border-slate-600 flex gap-3">
                       {m.tokensPerSecond && (

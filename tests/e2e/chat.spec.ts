@@ -159,3 +159,74 @@ test.describe("Chat", () => {
     );
   });
 });
+
+test.describe("Markdown formatting", () => {
+  const REPLY = [
+    "## Steps",
+    "",
+    "Intro line",
+    "second line",
+    "",
+    "- first",
+    "- second",
+    "",
+    "1. one",
+    "2. two",
+    "",
+    "Use `npx` here.",
+  ].join("\n");
+
+  test("shows list markers and headings, without blank lines between items", async ({
+    page,
+  }) => {
+    await mockLmStudio(page, {
+      models: MODELS,
+      reply: REPLY,
+    });
+    await openLmStudioSettings(page);
+    await sendChatMessage(page, "Steps?");
+
+    const items = page.locator("ul > li");
+    await expect(items).toHaveText(["first", "second"]);
+    await expect(page.locator("ul")).toHaveCSS("list-style-type", "disc");
+    await expect(page.locator("ol")).toHaveCSS("list-style-type", "decimal");
+    await expect(page.locator("h2", { hasText: "Steps" })).toHaveCSS(
+      "font-weight",
+      "700",
+    );
+
+    const [first, second] = await items.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect()),
+    );
+    expect(second.top - first.bottom).toBeLessThan(first.height / 2);
+  });
+
+  test("keeps single line breaks in a paragraph", async ({ page }) => {
+    await mockLmStudio(page, {
+      models: MODELS,
+      reply: REPLY,
+    });
+    await openLmStudioSettings(page);
+    await sendChatMessage(page, "Steps?");
+    const intro = page.locator("p", { hasText: "Intro line" });
+    expect(await intro.innerText()).toBe("Intro line\nsecond line");
+  });
+
+  test("scrolls a long code line inside the reply", async ({ page }) => {
+    await mockLmStudio(page, {
+      models: MODELS,
+      reply: `\`\`\`\n${"x".repeat(500)}\n\`\`\``,
+    });
+    await openLmStudioSettings(page);
+    await sendChatMessage(page, "code");
+
+    const code = page.locator("pre");
+    await expect(code).toHaveCSS("overflow-x", "auto");
+    expect(await code.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+      true,
+    );
+    await expect(page.getByPlaceholder("Type a message...")).toBeInViewport({
+      ratio: 1,
+    });
+  });
+});
