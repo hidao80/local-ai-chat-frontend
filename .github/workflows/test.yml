@@ -17,9 +17,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Skip the jobs when build.yml runs them for a release tag on the same commit
+  release-tag:
+    uses: ./.github/workflows/release-tag.yml
+
   # Decide from the changed files which of the jobs below are needed
   # (see the script for the rules)
   changes:
+    needs: release-tag
+    if: needs.release-tag.outputs.released != 'true'
     runs-on: ubuntu-slim
     outputs:
       base: ${{ steps.detect.outputs.base }}
@@ -142,9 +148,9 @@ jobs:
           persist-credentials: false
       - run: docker build -f docker/Dockerfile .
 
-  # Single check to require in branch protection: jobs skipped by "changes" count as passed
+  # Single check to require in branch protection: jobs skipped by "changes" or "release-tag" count as passed
   test-result:
-    needs: [changes, typecheck, unit, e2e, quint, docker]
+    needs: [release-tag, changes, typecheck, unit, e2e, quint, docker]
     if: always()
     runs-on: ubuntu-slim
     steps:
