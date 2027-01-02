@@ -3,7 +3,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Lint](https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/lint.yml/badge.svg)
 ![Audit](https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/audit.yml/badge.svg)
-![Build](https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/build.yml/badge.svg)
 ![Test](https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/test.yml/badge.svg)
 
 [![Security: Takumi Guard](https://img.shields.io/badge/Security-Takumi%20Guard-blue)](https://github.com/hidao80/mago-vsx/actions/workflows/npm-scan.yml)
@@ -30,11 +29,12 @@ Local LLM providers lack easy-to-deploy, cross-platform GUIs. local-ai-chat-fron
 
 - **Multi-provider support** — Works with OpenAI, LM Studio, GPT4ALL, Ollama, and llama.cpp. Point it at any OpenAI-compatible endpoint you have running.
 - **Dynamic model selection** — Available models are fetched from the server when you select a provider. No manual configuration needed.
-- **Reasoning model support** — For advanced reasoning models (o1, GPT-OSS, DeepSeek-R1), configure reasoning depth (low/medium/high). The app automatically detects reasoning-capable models.
+- **Reasoning model support** — For advanced reasoning models (o1, GPT-OSS, DeepSeek-R1), configure reasoning depth (low/medium/high). The app automatically detects reasoning-capable models and marks them with 🧠. With LM Studio it reads each model's options, so models that only support it can be switched on and off instead.
 - **System prompts per model** — System prompts are saved separately for each provider-model combination. Switch between models and your custom prompts are automatically restored.
 
 ### Chat Management
 
+- **Streamed replies** — Replies appear as they are generated (all providers except GPT4ALL).
 - **Chat history** — All conversations are stored in IndexedDB and persist across sessions. Browse past chats from the sidebar.
 - **Sidebar navigation** — Desktop users see a persistent sidebar; mobile users access it via hamburger menu.
 - **Delete with confirmation** — Remove unwanted chats with a confirmation modal to prevent accidental deletion.
@@ -42,8 +42,8 @@ Local LLM providers lack easy-to-deploy, cross-platform GUIs. local-ai-chat-fron
 
 ### User Experience
 
-- **Client-side storage** — Settings and API keys are kept in this browser's IndexedDB (not encrypted). A key is sent only to the endpoint of its own provider; you can turn off sending it per provider, or turn off saving keys entirely on shared devices.
-- **Markdown rendering** — AI responses are rendered as Markdown via `marked`, sanitized with DOMPurify before display, supporting code blocks, lists, and formatting.
+- **Client-side storage** — Settings and API keys are kept in this browser's IndexedDB. API keys are encrypted with a key the browser does not let scripts export (only when the app is opened over https or from localhost; otherwise they are stored as plain text). This does not protect them from someone who can use your browser profile. A key is sent only to the endpoint of its own provider; you can turn off sending it per provider, or turn off saving keys entirely on shared devices.
+- **Markdown rendering** — AI responses are rendered as Markdown via `marked`, sanitized with DOMPurify before display, supporting code blocks, lists, and formatting. Showing a reply never contacts another server: external images become links you can choose to open.
 - **Performance metrics** — See tokens per second and timestamp for each AI response.
 - **Conversation minimap** — A compact minimap beside the scrollbar shows all messages color-coded by sender. Click any block to jump to that message instantly.
 
@@ -67,14 +67,18 @@ Local LLM providers lack easy-to-deploy, cross-platform GUIs. local-ai-chat-fron
 | Bundler | Vite 8 |
 | Styling | Tailwind CSS 4 |
 | Markdown | marked + DOMPurify (sanitization) |
-| Storage | IndexedDB (native) |
+| Storage | IndexedDB (via idb); API keys encrypted with Web Crypto |
+| Validation | Zod |
+| Dates | date-fns |
+| Notifications | sonner |
 | i18n | i18next / react-i18next |
 | Server | Node `http` + sirv (with security headers) / nginx (Docker) |
+| Testing | Vitest, Playwright, Quint (executable specs) |
 
 ### Key Technologies
 
 - **State Management**: React hooks (useState, useEffect, useRef)
-- **Storage**: IndexedDB for chat history and system prompts
+- **Storage**: IndexedDB for settings, API keys, chat history and system prompts
 - **Routing**: Single-page app with conditional rendering (no router)
 - **API Integration**: OpenAI-compatible REST APIs with fetch
 - **Styling**: Tailwind CSS with dark mode support
@@ -95,6 +99,8 @@ npx local-ai-chat-frontend
 PORT=8080 npx local-ai-chat-frontend
 HOST=0.0.0.0 PORT=3000 npx local-ai-chat-frontend
 ```
+
+> This syntax is for macOS and Linux shells. Devices that open the app over plain `http://` from another machine store API keys as plain text, because browsers only offer encryption over https or from localhost.
 
 ### Run with Docker
 
@@ -178,6 +184,14 @@ bun run build
 bunx tsc -b
 ```
 
+### Test
+
+```bash
+bun run test:run                 # Unit tests (Vitest)
+bunx playwright install chromium # First time only
+bun run test:e2e                 # E2E tests (Playwright, no LLM server needed)
+```
+
 ### Project Structure
 
 ```
@@ -188,7 +202,7 @@ src/
 │   ├── ConfirmModal.tsx     # Confirmation dialog
 │   ├── Minimap.tsx          # Chat minimap
 │   └── Settings.tsx         # Connection / model settings
-├── lib/                     # Non-UI helpers (API calls, storage, rendering) + unit tests
+├── lib/                     # Non-UI helpers (API calls, storage, encryption, rendering) + unit tests
 ├── locales/
 │   ├── en.json              # English translations
 │   └── ja.json              # Japanese translations

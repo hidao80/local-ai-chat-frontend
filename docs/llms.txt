@@ -2,7 +2,7 @@
 
 > A privacy-first, browser-only chat UI for local and remote LLM endpoints (OpenAI, Ollama, GPT4ALL, LM Studio, llama.cpp). There is no backend: all configuration, chat history, and system prompts persist to IndexedDB in the browser, and an API key is sent only to the endpoint of the provider it belongs to.
 
-Runs entirely client-side (React 19 + TypeScript + Vite 8 + Tailwind CSS 4). Multiple LLM providers are supported via direct `fetch()` calls to a user-supplied endpoint, with streamed replies, automatic model discovery, and per-model system prompts. API keys are stored per provider (unencrypted, optional) with a per-provider send switch. Replies are rendered as sanitized Markdown that cannot make the browser contact another server. GPT4ALL is proxied through Vite in development only, to work around its lack of CORS support; all other providers are called directly from the browser.
+Runs entirely client-side (React 19 + TypeScript + Vite 8 + Tailwind CSS 4). Multiple LLM providers are supported via direct `fetch()` calls to a user-supplied endpoint, with streamed replies (except GPT4ALL), automatic model discovery, and per-model system prompts. API keys are stored per provider with a per-provider send switch, and saving them can be turned off. Saved keys are encrypted with Web Crypto when the app is opened over https or from localhost, and are plain text otherwise; encryption does not protect them from someone who can use the browser profile. Stored data and server responses are validated with Zod. Replies are rendered as sanitized Markdown that cannot make the browser contact another server. GPT4ALL is proxied through Vite in development only, to work around its lack of CORS support; all other providers are called directly from the browser.
 
 ## Getting started
 
@@ -13,11 +13,11 @@ Runs entirely client-side (React 19 + TypeScript + Vite 8 + Tailwind CSS 4). Mul
 
 ## Documentation
 
-- [DESIGN.md](https://github.com/hidao80/local-ai-chat-frontend/blob/main/docs/DESIGN.md): Biome/TypeScript/React code style rules and component-structure conventions
+- [DESIGN.md](https://github.com/hidao80/local-ai-chat-frontend/blob/main/docs/DESIGN.md): Biome/TypeScript/React code style rules, component structure, storage conventions, and the landing page's design (colors, fonts, languages)
 - [ADR.md](https://github.com/hidao80/local-ai-chat-frontend/blob/main/docs/ADR.md): Architecture Decision Records generated from git history — why the project is built the way it is
 - [Quint specs](https://github.com/hidao80/local-ai-chat-frontend/blob/main/specs/quint/README.md): executable models of chat-session concurrency and settings persistence, with the findings they uncovered and their regression tests
 - [LICENSE](https://github.com/hidao80/local-ai-chat-frontend/blob/main/LICENSE): MIT
 
 ## Supported LLM providers
 
-OpenAI, Ollama, GPT4ALL, LM Studio, llama.cpp — all via OpenAI-compatible or provider-native REST APIs, with reasoning-model support (`reasoning_effort` / `think`) where the provider offers it. See the README's provider table for default endpoints and auth requirements.
+OpenAI, Ollama, GPT4ALL, LM Studio, llama.cpp — all via OpenAI-compatible or provider-native REST APIs, with reasoning-model support (`reasoning_effort` / `think`) where the provider offers it. GPT4ALL works only with the development server. See the README's provider table for default endpoints and auth requirements.
