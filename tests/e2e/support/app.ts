@@ -2,8 +2,10 @@ import { expect, type Page, type Request, type Route } from "@playwright/test";
 
 /** Default LM Studio endpoint the app selects for the "lmstudio" provider. */
 export const LM_STUDIO = "http://localhost:1234";
+/** Default Ollama endpoint the app selects for the "ollama" provider. */
+export const OLLAMA = "http://localhost:11434";
 
-const CORS_HEADERS = {
+export const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -15,12 +17,33 @@ type NativeModel = {
   default?: string;
 };
 
-export type LmStudioMock = {
+export type LlmMock = {
   /** Chat completion request bodies, in order. */
   chatBodies: Record<string, unknown>[];
   /** All requests that reached the mock server. */
   requests: Request[];
 };
+
+/**
+ * Answer the requests to `endpoint` with `respond`, given the path below it.
+ * CORS preflights are answered here and not recorded.
+ */
+async function mockServer(
+  page: Page,
+  endpoint: string,
+  respond: (route: Route, path: string, mock: LlmMock) => Promise<void>,
+): Promise<LlmMock> {
+  const mock: LlmMock = { chatBodies: [], requests: [] };
+  await page.route(`${endpoint}/**`, (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    }
+    mock.requests.push(request);
+    return respond(route, request.url().split(endpoint)[1], mock);
+  });
+  return mock;
+}
 
 /**
  * Mock an LM Studio server at {@link LM_STUDIO} so tests never hit a real one.
@@ -31,10 +54,12 @@ export type LmStudioMock = {
  *   `hold` to resolve, so tests can act while a reply is pending; `holds[i]`
  *   (when given) holds only the i-th chat request instead. With `status`, it
  *   fails with that HTTP status and `reply` as the body instead.
+ * `endpoint` mocks another OpenAI-compatible server instead.
  */
 export async function mockLmStudio(
   page: Page,
   {
+    endpoint = LM_STUDIO,
     models,
     native = true,
     reply = "ok",
@@ -43,6 +68,7 @@ export async function mockLmStudio(
     holds = [],
     status,
   }: {
+    endpoint?: string;
     models: NativeModel[];
     native?: boolean;
     reply?: string;
@@ -51,15 +77,8 @@ export async function mockLmStudio(
     holds?: Promise<void>[];
     status?: number;
   },
-): Promise<LmStudioMock> {
-  const mock: LmStudioMock = { chatBodies: [], requests: [] };
-  await page.route(`${LM_STUDIO}/**`, async (route: Route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") {
-      return route.fulfill({ status: 204, headers: CORS_HEADERS });
-    }
-    mock.requests.push(request);
-    const path = new URL(request.url()).pathname;
+): Promise<LlmMock> {
+  return mockServer(page, endpoint, async (route, path, mock) => {
     if (path === "/v1/models") {
       return route.fulfill({
         headers: CORS_HEADERS,
@@ -89,7 +108,7 @@ export async function mockLmStudio(
       });
     }
     if (path === "/v1/chat/completions") {
-      const index = mock.chatBodies.push(request.postDataJSON()) - 1;
+      const index = mock.chatBodies.push(route.request().postDataJSON()) - 1;
       await (holds[index] ?? hold);
       if (status !== undefined) {
         return route.fulfill({ status, headers: CORS_HEADERS, body: reply });
@@ -110,7 +129,47 @@ export async function mockLmStudio(
     }
     return route.fulfill({ status: 404, headers: CORS_HEADERS, body: "" });
   });
-  return mock;
+}
+
+/**
+ * Mock an Ollama server at {@link OLLAMA}.
+ * - `GET /api/tags`: names of `models`
+ * - `POST /api/show`: the model's `modelfile`
+ * - `POST /api/chat`: streams `reply` as NDJSON
+ */
+export async function mockOllama(
+  page: Page,
+  {
+    models = [],
+    reply = "ok",
+  }: { models?: { name: string; modelfile: string }[]; reply?: string } = {},
+): Promise<LlmMock> {
+  return mockServer(page, OLLAMA, async (route, path, mock) => {
+    const request = route.request();
+    if (path === "/api/tags") {
+      return route.fulfill({
+        headers: CORS_HEADERS,
+        json: { models: models.map(({ name }) => ({ name })) },
+      });
+    }
+    if (path === "/api/show") {
+      const { name } = request.postDataJSON();
+      const modelfile = models.find((m) => m.name === name)?.modelfile;
+      return route.fulfill({ headers: CORS_HEADERS, json: { modelfile } });
+    }
+    if (path === "/api/chat") {
+      mock.chatBodies.push(request.postDataJSON());
+      const chunks = [
+        { message: { role: "assistant", content: reply }, done: false },
+        { message: { role: "assistant", content: "" }, done: true },
+      ];
+      return route.fulfill({
+        headers: { ...CORS_HEADERS, "Content-Type": "application/x-ndjson" },
+        body: chunks.map((c) => `${JSON.stringify(c)}\n`).join(""),
+      });
+    }
+    return route.fulfill({ status: 404, headers: CORS_HEADERS, body: "" });
+  });
 }
 
 /** Encode `reply` as an OpenAI-compatible SSE stream split into two deltas, with usage. */

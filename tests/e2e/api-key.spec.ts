@@ -2,13 +2,14 @@ import { expect, type Page, type Request, test } from "@playwright/test";
 import {
   LM_STUDIO,
   mockLmStudio,
+  mockOllama,
+  OLLAMA,
   openLmStudioSettings,
   sendChatMessage,
 } from "./support/app";
 import { settle } from "./support/findings";
 
 const NEW_ENDPOINT = "http://llm.example.test:1234";
-const OLLAMA = "http://localhost:11434";
 const OPENAI_MODELS = "https://api.openai.com/v1/models";
 
 /** Record every model-list request the page makes, to any host. */
@@ -18,22 +19,6 @@ function recordModelRequests(page: Page) {
     if (r.url().includes("/models") || r.url().includes("/api/tags")) {
       requests.push(r);
     }
-  });
-  return requests;
-}
-
-/** Mock an empty Ollama server so provider switches never reach a real one. */
-async function mockOllama(page: Page) {
-  const requests: Request[] = [];
-  await page.route(`${OLLAMA}/**`, (route) => {
-    requests.push(route.request());
-    return route.fulfill({
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "*",
-      },
-      json: { models: [] },
-    });
   });
   return requests;
 }
@@ -77,7 +62,7 @@ test.describe("API key protection", () => {
     page,
   }) => {
     await mockLmStudio(page, { models: [{ key: "google/gemma-3-12b" }] });
-    const ollamaRequests = await mockOllama(page);
+    const { requests: ollamaRequests } = await mockOllama(page);
     await openLmStudioSettings(page);
     await page.locator("#apikey").fill("lm-secret");
     await page.locator("#apikey").press("Enter"); // the key is committed on Enter/blur
@@ -127,7 +112,7 @@ test.describe("API key protection", () => {
 
   test("controls sending per provider", async ({ page }) => {
     await mockLmStudio(page, { models: [{ key: "google/gemma-3-12b" }] });
-    const ollamaRequests = await mockOllama(page);
+    const { requests: ollamaRequests } = await mockOllama(page);
     await openLmStudioSettings(page);
     await page.locator("#sendApiKey").uncheck();
 

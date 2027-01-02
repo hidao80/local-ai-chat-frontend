@@ -24,7 +24,7 @@ export async function toChat(page: Page) {
 }
 
 /** Type `text` and send it without waiting for the reply. */
-async function startSending(page: Page, text: string) {
+export async function startSending(page: Page, text: string) {
   const input = page.getByPlaceholder("Type a message...");
   await input.fill(text);
   await input.press("Enter");
