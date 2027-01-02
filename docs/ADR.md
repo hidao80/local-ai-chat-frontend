@@ -389,6 +389,8 @@ Two unused, unreferenced source files (`src/App.css`, `src/utils/maked.js` — b
 
 **Consequences**: Keys survive provider switches but never cross providers. Changing the endpoint within one provider keeps the key and sends it to the committed endpoint — an explicit user action, controllable with the send switch.
 
+**Update-001 (2027-01-02, `6ac45b1`)**: Stored keys are now encrypted where the browser allows it, and the UI text says so (ADR-032).
+
 ---
 
 ## ADR-021: One file per component — LLM I/O in `src/lib/chatApi.ts` with streaming
@@ -620,6 +622,27 @@ Each of these tests waits out the real 5 s timeout, which makes it slower (about
 
 ---
 
+## ADR-032: Encrypt stored API keys with Web Crypto
+
+**Date**: 2027-01-02 (initial commit `6ac45b1` onward)
+**Status**: Accepted
+
+**Context**: API keys were plain text in IndexedDB (ADR-020), readable in the developer tools and in any copy of the stored data. The user asked for them to be encrypted if there was a way to do it. There is no backend (ADR-001) to hold an encryption key, so it has to stay in the browser too.
+
+**Decision**: `src/lib/keyCrypto.ts` encrypts the keys with AES-GCM (256 bits) and `configStorage.ts` stores the result as `encryptedApiKeys`.
+
+- **Encryption key**: each save creates a new non-extractable `CryptoKey` and stores it in the same record as the data. A save therefore stays one transaction, and key and data cannot get out of step between tabs or when site data is cleared.
+- **Order**: Web Crypto is asynchronous and cannot run inside an IndexedDB transaction, so whole saves and loads go through their own queue (`runInOrder` in `idb.ts`, on top of ADR-027). Otherwise a slow save could bring back keys removed by `forgetStoredApiKeys` after it.
+- **Migration**: keys stored as plain text are encrypted after the next load, unless the record has changed since it was read.
+- **No Web Crypto**: browsers offer it only over https or from localhost. Elsewhere (e.g. the app opened over http from another device) keys are still saved as plain text, and Settings says so. Not saving them would have silently removed keys already in use there.
+- **Damaged data**: keys that cannot be decrypted are left out, and the rest of the config still loads.
+
+**Alternative not chosen**: deriving the encryption key from a passphrase would also protect a copied browser profile, but the user would have to enter it on every start.
+
+**Consequences**: Keys no longer appear as plain text in the stored record. This does not protect them from someone who can use or copy the browser profile, nor from code running on the app's origin, because the encryption key is stored next to the data; the keys must still not be described as "securely" stored. An older version of the app cannot read `encryptedApiKeys`, so after a downgrade the keys have to be entered again. Checked in Chromium only.
+
+---
+
 ## Summary table
 
 | ADR | Decision | Status |
@@ -655,5 +678,6 @@ Each of these tests waits out the real 5 s timeout, which makes it slower (about
 | 029 | `package.json` `overrides` for transitive dependencies | Accepted |
 | 030 | Zod validation of stored data, server responses and the endpoint | Accepted |
 | 031 | Dates formatted with date-fns in the app's language | Accepted |
+| 032 | Stored API keys encrypted with Web Crypto | Accepted |
 
-d17ff13aeb837b0d6a7dbdf485f377f21ff7024c
+6ac45b1b8d93df3703fb1dbc9ff23b28d98c0ad3
