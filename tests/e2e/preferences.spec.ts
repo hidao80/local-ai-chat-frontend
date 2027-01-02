@@ -112,6 +112,29 @@ test.describe("Display preferences", () => {
   });
 });
 
+test.describe("Dates", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+
+  test("are shown in the language of the UI", async ({ page }) => {
+    await page.clock.setFixedTime("2027-01-02T00:05:07Z");
+    await mockLmStudio(page, { models: MODELS });
+    await openLmStudioSettings(page);
+    await sendChatMessage(page, "hello");
+
+    const item = sessionItem(page, /hello/);
+    await expect(
+      page.getByText("Jan 2, 2027, 9:05:07 AM", { exact: true }),
+    ).toBeVisible();
+    await expect(item.getByText("Jan 2, 2027", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "JA", exact: true }).click();
+    await expect(
+      page.getByText("2027/01/02 9:05:07", { exact: true }),
+    ).toBeVisible();
+    await expect(item.getByText("2027/01/02", { exact: true })).toBeVisible();
+  });
+});
+
 test.describe("Chat errors", () => {
   test("shows the HTTP status and body when the server fails", async ({
     page,

@@ -16,6 +16,7 @@ import {
   type Message,
   saveChatSession,
 } from "../lib/chatStorage";
+import { formatDateTime } from "../lib/dateFormat";
 import { renderMarkdown } from "../lib/markdown";
 import { notifyStorageError } from "../lib/notifyStorageError";
 import { ChatSidebar } from "./ChatSidebar";
@@ -29,7 +30,7 @@ export function Chat({
   config: ApiConfig;
   systemPrompt: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   // Session whose reply is being generated; null when idle
@@ -349,7 +350,9 @@ export function Chat({
                         <span>{m.tokensPerSecond.toFixed(1)} token/s</span>
                       )}
                       {m.timestamp && (
-                        <span>{new Date(m.timestamp).toLocaleString()}</span>
+                        <span>
+                          {formatDateTime(m.timestamp, i18n.language)}
+                        </span>
                       )}
                     </div>
                   )}

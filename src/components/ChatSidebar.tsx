@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatSession } from "../lib/chatStorage";
+import { formatDate } from "../lib/dateFormat";
 import { ConfirmModal } from "./ConfirmModal";
 
 /** Sidebar listing saved chat sessions, with new-chat and delete-with-confirmation actions. */
@@ -21,7 +22,7 @@ export function ChatSidebar({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const handleDeleteClick = (sessionId: string) => {
@@ -114,7 +115,7 @@ export function ChatSidebar({
                     {session.title}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    {new Date(session.updatedAt).toLocaleDateString()}
+                    {formatDate(session.updatedAt, i18n.language)}
                   </p>
                 </div>
                 <button
