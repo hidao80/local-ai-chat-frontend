@@ -1,7 +1,7 @@
 (function () {
     var root = document.documentElement;
     var select = document.getElementById("langSelect");
-    var supported = ["ja", "en", "zh", "es", "ru", "de"];
+    var supported = ["ja", "en", "zh-Hans", "zh-Hant", "es", "ru", "de"];
 
     var i18nMeta = {
         ja: {
@@ -12,13 +12,17 @@
             title: "local-ai-chat-frontend — Privacy-first Local LLM Chat UI",
             description: "A privacy-first chat UI that runs entirely in your browser — bring your own local LLM provider as the backend. Supports Ollama, GPT4ALL, LM Studio, llama.cpp, and OpenAI. Launch instantly with npx.",
         },
-        zh: {
+        "zh-Hans": {
             title: "local-ai-chat-frontend — 注重隐私的本地LLM聊天界面",
-            description: "支持 Ollama / GPT4ALL / LM Studio / llama.cpp / OpenAI 的纯浏览器端隐私优先聊天界面。后端由你自由选择本地 LLM 提供商，npx 一键启动。",
+            description: "支持 Ollama / GPT4ALL / LM Studio / llama.cpp / OpenAI 的纯浏览器端隐私优先聊天界面。后端由您自由选择本地 LLM 提供商，npx 一键启动。",
+        },
+        "zh-Hant": {
+            title: "local-ai-chat-frontend — 注重隱私的本機LLM聊天介面",
+            description: "支援 Ollama / GPT4ALL / LM Studio / llama.cpp / OpenAI，完全在瀏覽器中執行的隱私優先聊天介面。後端由您自由選擇本機 LLM 供應商，npx 一鍵啟動。",
         },
         es: {
             title: "local-ai-chat-frontend — Chat UI local con LLM centrado en la privacidad",
-            description: "Una interfaz de chat centrada en la privacidad que se ejecuta enteramente en tu navegador — trae tu propio proveedor de LLM local como backend. Compatible con Ollama, GPT4ALL, LM Studio, llama.cpp y OpenAI. Se inicia al instante con npx.",
+            description: "Una interfaz de chat centrada en la privacidad que se ejecuta enteramente en su navegador — utilice su propio proveedor de LLM local como backend. Compatible con Ollama, GPT4ALL, LM Studio, llama.cpp y OpenAI. Se inicia al instante con npx.",
         },
         ru: {
             title: "local-ai-chat-frontend — Приватный чат-интерфейс для локальных LLM",
@@ -49,10 +53,13 @@
 
     function detectLang() {
         var saved = store.get();
+        // "zh" was saved before Chinese was split; it meant Simplified.
+        if (saved === "zh") saved = "zh-Hans";
         if (saved && supported.indexOf(saved) !== -1) return saved;
         var nav = (navigator.language || "en").toLowerCase();
         if (nav.indexOf("ja") === 0) return "ja";
-        if (nav.indexOf("zh") === 0) return "zh";
+        if (/^zh-(hant|tw|hk|mo)/.test(nav)) return "zh-Hant";
+        if (nav.indexOf("zh") === 0) return "zh-Hans";
         if (nav.indexOf("es") === 0) return "es";
         if (nav.indexOf("ru") === 0) return "ru";
         if (nav.indexOf("de") === 0) return "de";
