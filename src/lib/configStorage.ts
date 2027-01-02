@@ -1,5 +1,6 @@
+import { type IDBPDatabase, openDB } from "idb";
 import type { ApiConfig } from "./apiConfig";
-import { ensureObjectStore, openDatabase, runInStore } from "./idb";
+import { ensureObjectStore, runInStore } from "./idb";
 
 export type StoredConfig = ApiConfig & {
   systemPrompts?: Record<string, string>;
@@ -12,8 +13,10 @@ const STORE_NAME = "config";
 const CONFIG_KEY = "main";
 
 /** Open (and lazily create) the `ai-chat-config` IndexedDB database. */
-function openConfigDB(): Promise<IDBDatabase> {
-  return openDatabase(DB_NAME, 1, (db) => ensureObjectStore(db, STORE_NAME));
+function openConfigDB(): Promise<IDBPDatabase> {
+  return openDB(DB_NAME, 1, {
+    upgrade: (db) => ensureObjectStore(db, STORE_NAME),
+  });
 }
 
 /** The config as written to IndexedDB: API keys are dropped when the user opted out of saving them. */
@@ -36,21 +39,20 @@ export async function saveConfigToDB(config: StoredConfig): Promise<void> {
  * config is stored. The read and the write share one transaction.
  */
 export async function forgetStoredApiKeys(): Promise<void> {
-  await runInStore(openConfigDB, STORE_NAME, "readwrite", (store) => {
-    const existing = store.get(CONFIG_KEY);
-    existing.onsuccess = () => {
-      const stored = existing.result as StoredConfig | undefined;
-      if (stored) {
-        store.put(toPersisted({ ...stored, saveApiKeys: false }), CONFIG_KEY);
-      }
-    };
-    return existing;
+  await runInStore(openConfigDB, STORE_NAME, "readwrite", async (store) => {
+    const stored: StoredConfig | undefined = await store.get(CONFIG_KEY);
+    if (stored) {
+      await store.put(
+        toPersisted({ ...stored, saveApiKeys: false }),
+        CONFIG_KEY,
+      );
+    }
   });
 }
 
 /** Load the persisted app config from IndexedDB, or null if nothing is stored. */
 export async function loadConfigFromDB(): Promise<StoredConfig | null> {
-  const result = await runInStore<StoredConfig | undefined>(
+  const result: StoredConfig | undefined = await runInStore(
     openConfigDB,
     STORE_NAME,
     "readonly",

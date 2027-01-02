@@ -1,13 +1,16 @@
 import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
+import { type IDBPDatabase, openDB } from "idb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ensureObjectStore, openDatabase, runInStore } from "./idb";
+import { ensureObjectStore, runInStore } from "./idb";
 
 const DB_NAME = "idb-test";
 const STORE_NAME = "items";
 
-function openTestDB(): Promise<IDBDatabase> {
-  return openDatabase(DB_NAME, 1, (db) => {
-    db.createObjectStore(STORE_NAME);
+function openTestDB(): Promise<IDBPDatabase> {
+  return openDB(DB_NAME, 1, {
+    upgrade: (db) => {
+      db.createObjectStore(STORE_NAME);
+    },
   });
 }
 
@@ -21,41 +24,15 @@ describe("idb", () => {
     vi.restoreAllMocks();
   });
 
-  describe("openDatabase", () => {
-    it("runs upgrade only when the database is created", async () => {
-      const upgrade = vi.fn((db: IDBDatabase) => {
-        db.createObjectStore(STORE_NAME);
-      });
-      (await openDatabase(DB_NAME, 1, upgrade)).close();
-      (await openDatabase(DB_NAME, 1, upgrade)).close();
-      expect(upgrade).toHaveBeenCalledTimes(1);
-    });
-
-    it("rejects with VersionError when opening an older version", async () => {
-      (await openDatabase(DB_NAME, 2, () => {})).close();
-      await expect(openDatabase(DB_NAME, 1, () => {})).rejects.toMatchObject({
-        name: "VersionError",
-      });
-    });
-  });
-
   describe("ensureObjectStore", () => {
     it("creates the store once and tolerates later upgrades", async () => {
-      const upgrade = (db: IDBDatabase) =>
+      const upgrade = (db: IDBPDatabase) =>
         ensureObjectStore(db, STORE_NAME, { keyPath: "id" });
-      (await openDatabase(DB_NAME, 1, upgrade)).close();
+      (await openDB(DB_NAME, 1, { upgrade })).close();
       // A later version bump runs the same upgrade against an existing store
-      const db = await openDatabase(DB_NAME, 2, upgrade);
+      const db = await openDB(DB_NAME, 2, { upgrade });
       expect([...db.objectStoreNames]).toEqual([STORE_NAME]);
       db.close();
-    });
-
-    it("fails without the check when the store already exists", async () => {
-      const upgrade = (db: IDBDatabase) => {
-        db.createObjectStore(STORE_NAME);
-      };
-      (await openDatabase(DB_NAME, 1, upgrade)).close();
-      await expect(openDatabase(DB_NAME, 2, upgrade)).rejects.toBeDefined();
     });
   });
 
@@ -110,7 +87,7 @@ describe("idb", () => {
       expect(close).toHaveBeenCalledTimes(1);
     });
 
-    it("rejects with a fallback error on an explicit abort", async () => {
+    it("rejects with AbortError on an explicit abort", async () => {
       vi.spyOn(IDBObjectStore.prototype, "get").mockImplementation(function (
         this: IDBObjectStore,
       ) {
@@ -121,7 +98,7 @@ describe("idb", () => {
         runInStore(openTestDB, STORE_NAME, "readonly", (store) =>
           store.get("key"),
         ),
-      ).rejects.toThrow("IndexedDB transaction aborted");
+      ).rejects.toMatchObject({ name: "AbortError" });
     });
 
     it("runs requests to one database in call order, even if an earlier open is slow", async () => {
@@ -170,11 +147,11 @@ describe("idb", () => {
     });
 
     it("gives up an open that does not finish in time and moves on", async () => {
-      let lateOpen = (_: IDBDatabase) => {};
+      let lateOpen = (_: IDBPDatabase) => {};
       let opens = 0;
       const open = () =>
         opens++ === 0
-          ? new Promise<IDBDatabase>((resolve) => {
+          ? new Promise<IDBPDatabase>((resolve) => {
               lateOpen = resolve;
             })
           : openTestDB();
@@ -206,10 +183,9 @@ describe("idb", () => {
         "readwrite",
         (store) => {
           // Keep the transaction busy until it is aborted
-          const keepBusy = () => {
-            store.get("other").onsuccess = keepBusy;
-          };
-          keepBusy();
+          const keepBusy = (): Promise<void> =>
+            store.get("other").then(keepBusy);
+          keepBusy().catch(() => {});
           return store.put("lost", "key");
         },
         20,

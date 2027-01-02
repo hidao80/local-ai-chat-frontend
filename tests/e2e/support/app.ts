@@ -228,8 +228,8 @@ const IDB_HANG_ON_LOAD = "__e2eIdbHangOnLoad";
  * Let tests delay IndexedDB completions. An armed gate catches every
  * transaction of `mode` on database `db` until it is released: the requests run
  * at once (so they read or write the store as usual), but each transaction's
- * `complete` handler —
- * where `runInStore` resolves — only runs after {@link releaseIdbGate}. This
+ * `complete` event —
+ * where `runInStore` resolves — only reaches the app after {@link releaseIdbGate}. This
  * opens the window between an IndexedDB operation and the app reacting to it.
  * It can also make the opens of a database hang (see {@link hangIdbOpens}).
  * Call before the first `page.goto`.
@@ -272,7 +272,12 @@ export async function installIdbGate(page: Page) {
         ...args: Parameters<IDBFactory["open"]>
       ) {
         // A request whose events never fire, as when another tab blocks the open
-        if (args[0] === hung) return {} as IDBOpenDBRequest;
+        if (args[0] === hung) {
+          return Object.assign(Object.create(IDBOpenDBRequest.prototype), {
+            addEventListener() {},
+            removeEventListener() {},
+          });
+        }
         return open.apply(this, args);
       };
 
@@ -289,19 +294,11 @@ export async function installIdbGate(page: Page) {
         );
         if (!gate) return tx;
         gate.hit = true;
-        // Keep the app's oncomplete handler away from the real event and call it after release
-        let onComplete: ((ev: Event) => void) | null = null;
-        Object.defineProperty(tx, "oncomplete", {
-          configurable: true,
-          get: () => onComplete,
-          set: (handler) => {
-            onComplete = handler;
-          },
-        });
+        // Registered before the app's listeners, so it can hold the event back and resend it after release
         tx.addEventListener("complete", (ev) => {
-          const run = () => onComplete?.call(tx, ev);
-          if (gate.released) run();
-          else gate.waiters.push(run);
+          if (gate.released) return;
+          ev.stopImmediatePropagation();
+          gate.waiters.push(() => tx.dispatchEvent(new Event("complete")));
         });
         return tx;
       };

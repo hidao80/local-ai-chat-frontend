@@ -141,9 +141,9 @@ describe("configStorage", () => {
     it("rejects and closes the DB when the save transaction aborts", async () => {
       abortOn("put");
       const close = vi.spyOn(IDBDatabase.prototype, "close");
-      await expect(saveConfigToDB(config)).rejects.toThrow(
-        "IndexedDB transaction aborted",
-      );
+      await expect(saveConfigToDB(config)).rejects.toMatchObject({
+        name: "AbortError",
+      });
       expect(close).toHaveBeenCalledTimes(1);
     });
 
@@ -151,9 +151,9 @@ describe("configStorage", () => {
       await saveConfigToDB(config);
       abortOn("get");
       const close = vi.spyOn(IDBDatabase.prototype, "close");
-      await expect(loadConfigFromDB()).rejects.toThrow(
-        "IndexedDB transaction aborted",
-      );
+      await expect(loadConfigFromDB()).rejects.toMatchObject({
+        name: "AbortError",
+      });
       expect(close).toHaveBeenCalledTimes(1);
     });
   });

@@ -1,23 +1,19 @@
-/** Open an IndexedDB database, running `upgrade` when it is created or upgraded. */
-export function openDatabase(
-  name: string,
-  version: number,
-  upgrade: (db: IDBDatabase) => void,
-): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = window.indexedDB.open(name, version);
-    req.onupgradeneeded = () => upgrade(req.result);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+import type { IDBPDatabase, IDBPObjectStore, IDBPTransaction } from "idb";
+
+/** The object store passed to a {@link runInStore} callback. */
+type Store<Mode extends IDBTransactionMode> = IDBPObjectStore<
+  unknown,
+  [string],
+  string,
+  Mode
+>;
 
 /**
  * Create `name` in an upgrade callback unless it already exists, so the same
  * upgrade also works when a later version bump reopens an existing database.
  */
 export function ensureObjectStore(
-  db: IDBDatabase,
+  db: IDBPDatabase,
   name: string,
   options?: IDBObjectStoreParameters,
 ) {
@@ -30,12 +26,14 @@ export function ensureObjectStore(
 const REQUEST_TIMEOUT_MS = 5_000;
 
 /** The last queued request per database (keyed by its `open` function). */
-const queues = new WeakMap<() => Promise<IDBDatabase>, Promise<unknown>>();
+const queues = new WeakMap<() => Promise<IDBPDatabase>, Promise<unknown>>();
 
 /**
- * Run one request against an object store in its own transaction.
- * Resolves with the request result once the transaction commits; rejects on
- * open failure, synchronous exceptions, or abort. The DB is always closed.
+ * Run `operate` against an object store in its own transaction.
+ * Resolves with its result once the transaction commits; rejects on open
+ * failure, a failed `operate`, or abort. The DB is always closed.
+ * `operate` must await nothing but requests to `store`: the transaction
+ * commits by itself as soon as it has no pending request.
  *
  * Requests to the same database run one at a time in call order, so they
  * complete in that order: each opens its own connection, and without the
@@ -47,11 +45,11 @@ const queues = new WeakMap<() => Promise<IDBDatabase>, Promise<unknown>>();
  * it rejects with a `TimeoutError` DOMException so the queue moves on (Quint
  * models, `TIMEOUTS`).
  */
-export function runInStore<T>(
-  open: () => Promise<IDBDatabase>,
+export function runInStore<T, Mode extends IDBTransactionMode>(
+  open: () => Promise<IDBPDatabase>,
   storeName: string,
-  mode: IDBTransactionMode,
-  operate: (store: IDBObjectStore) => IDBRequest<T>,
+  mode: Mode,
+  operate: (store: Store<Mode>) => Promise<T>,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<T> {
   const run = () => runInStoreNow(open, storeName, mode, operate, timeoutMs);
@@ -64,66 +62,54 @@ export function runInStore<T>(
 const timeoutError = () =>
   new DOMException("IndexedDB request timed out", "TimeoutError");
 
-function runInStoreNow<T>(
-  open: () => Promise<IDBDatabase>,
+async function runInStoreNow<T, Mode extends IDBTransactionMode>(
+  open: () => Promise<IDBPDatabase>,
   storeName: string,
-  mode: IDBTransactionMode,
-  operate: (store: IDBObjectStore) => IDBRequest<T>,
+  mode: Mode,
+  operate: (store: Store<Mode>) => Promise<T>,
   timeoutMs: number,
 ): Promise<T> {
-  return new Promise((resolve, reject) => {
-    let timedOut = false;
-    let tx: IDBTransaction | undefined;
-    const timer = setTimeout(() => {
-      if (!tx) {
-        // Still opening: give up now, and close the connection if it opens later
-        timedOut = true;
-        reject(timeoutError());
-        return;
-      }
-      try {
-        tx.abort();
-        timedOut = true;
-      } catch {
-        // Already finished: oncomplete/onabort settles the promise
-      }
-    }, timeoutMs);
-    open().then(
-      (db) => {
-        if (timedOut) {
-          db.close();
-          return;
-        }
-        try {
-          tx = db.transaction(storeName, mode);
-          const req = operate(tx.objectStore(storeName));
-          tx.oncomplete = () => {
-            clearTimeout(timer);
-            db.close();
-            resolve(req.result);
-          };
-          // A failed request also aborts the transaction, so onabort handles every failure
-          tx.onabort = () => {
-            clearTimeout(timer);
-            db.close();
-            if (timedOut) {
-              reject(timeoutError());
-              return;
-            }
-            // tx.error is null after an explicit abort()
-            reject(tx?.error ?? new Error("IndexedDB transaction aborted"));
-          };
-        } catch (e) {
-          // transaction()/put() etc. can throw synchronously (missing store, DataCloneError, ...)
-          clearTimeout(timer);
-          db.close();
-          reject(e);
-        }
-      },
-      (e) => {
-        clearTimeout(timer);
-        reject(e);
-      },
-    );
+  let timedOut = false;
+  let tx: IDBPTransaction<unknown, [string], Mode> | undefined;
+  let giveUpOpening = () => {};
+  const openTimeout = new Promise<never>((_, reject) => {
+    giveUpOpening = () => reject(timeoutError());
   });
+  const timer = setTimeout(() => {
+    if (!tx) {
+      timedOut = true;
+      giveUpOpening();
+      return;
+    }
+    try {
+      tx.abort();
+      timedOut = true;
+    } catch {
+      // Already finished: tx.done settles the promise
+    }
+  }, timeoutMs);
+
+  try {
+    const opening = open();
+    // Close a connection that opens after the timeout; the race below reports failures
+    opening.then(
+      (db) => timedOut && db.close(),
+      () => {},
+    );
+    const db = await Promise.race([opening, openTimeout]);
+    try {
+      tx = db.transaction(storeName, mode);
+      // When operate fails, its error is reported instead of this one
+      tx.done.catch(() => {});
+      const result = await operate(tx.objectStore(storeName));
+      await tx.done;
+      return result;
+    } finally {
+      db.close();
+    }
+  } catch (e) {
+    throw timedOut ? timeoutError() : e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
