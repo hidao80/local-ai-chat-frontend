@@ -34,6 +34,34 @@
         },
     };
 
+    // Noto fonts loaded only for the language that needs them.
+    var cjkFonts = {
+        ja: {
+            name: "noto-sans-jp",
+            integrity: "sha384-A1vUxwkHr5iGj7Ct5RUkXcD/1S39JWHFACh0CAEEIjkC9sSH+g29m83tKHg1xy05",
+        },
+        "zh-Hans": {
+            name: "noto-sans-sc",
+            integrity: "sha384-YoZOpvpouRgS6CGslBRV5/d9ruyzUPa8JmP+VTPtiip5uT7pxW0h8JWO22KvnJR7",
+        },
+        "zh-Hant": {
+            name: "noto-sans-tc",
+            integrity: "sha384-9PZ3Ee6+bKtoSCgPRdO9LoofbSMPZztsVvxAMNOoeDmcaAH0RUbZ0iUqMl7ScFPP",
+        },
+    };
+
+    function loadFont(lang) {
+        var font = cjkFonts[lang];
+        if (!font || document.getElementById(font.name)) return;
+        var link = document.createElement("link");
+        link.id = font.name;
+        link.rel = "stylesheet";
+        link.href = "https://cdn.jsdelivr.net/npm/@fontsource-variable/" + font.name + "@6.0.0/index.css";
+        link.integrity = font.integrity;
+        link.crossOrigin = "anonymous";
+        document.head.appendChild(link);
+    }
+
     var store = {
         get: function () {
             try {
@@ -73,6 +101,7 @@
 
     function apply(lang) {
         if (supported.indexOf(lang) === -1) lang = "en";
+        loadFont(lang);
         ml.setLanguage(lang);
         root.lang = lang;
         var meta = i18nMeta[lang];

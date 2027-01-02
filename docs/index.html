@@ -16,6 +16,8 @@
 <meta name="twitter:description" content="Privacy-first, browser-based chat UI for local LLMs. Bring your own provider as the backend.">
 <meta name="twitter:image" content="https://hidao80.github.io/local-ai-chat-frontend/social-preview.png">
 <link rel="icon" href="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4ac.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans@6.0.0/index.css" integrity="sha384-zpGU2mn/+bqI0qjKcyTzb7naol7oTKDi6S6Y7JmNZGx6HiVdAQrDY92JDeQQHaKL" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans-mono@6.0.0/index.css" integrity="sha384-YD4qW/V8Z7Z58AELKY87FfOacihWBSDep0LP7z4hO0mcQwwteTQjJO1ymzMg9E8M" crossorigin="anonymous">
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">
 {
@@ -105,7 +107,7 @@
       </div>
       <h1>
         <template type="language-group">
-          <span language="ja">ローカルLLMを、<br>ブラウザひとつで。</span>
+          <span language="ja">ローカルLLMを、<br><span class="grad">ブラウザひとつで。</span></span>
           <span language="en">Run local LLMs,<br><span class="grad">right in your browser.</span></span>
           <span language="zh-Hans">本地LLM，<br><span class="grad">浏览器直接运行。</span></span>
           <span language="zh-Hant">本機LLM，<br><span class="grad">瀏覽器直接執行。</span></span>
@@ -247,7 +249,7 @@
       </p>
       <div class="grid">
         <div class="card">
-          <div class="icon">🔒</div>
+          <div class="icon"><img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f512.svg" alt=""></div>
           <h3>
             <template type="language-group">
               <span language="ja">プライバシーファースト</span>
@@ -272,7 +274,7 @@
           </p>
         </div>
         <div class="card">
-          <div class="icon">🔌</div>
+          <div class="icon"><img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f50c.svg" alt=""></div>
           <h3>
             <template type="language-group">
               <span language="ja">マルチプロバイダー対応</span>
@@ -297,7 +299,7 @@
           </p>
         </div>
         <div class="card">
-          <div class="icon">🧠</div>
+          <div class="icon"><img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f9e0.svg" alt=""></div>
           <h3>
             <template type="language-group">
               <span language="ja">推論モデル対応</span>
@@ -311,18 +313,18 @@
           </h3>
           <p>
             <template type="language-group">
-              <span language="ja">推論モデルを自動検出してモデル一覧に🧠を表示。LM Studioはモデルごとの設定を取得し、推論の深さ（low/medium/high）の調整や、思考のオン/オフ切り替えができます。</span>
-              <span language="en">Detects reasoning models and marks them with 🧠 in the model list. With LM Studio it reads each model's options, so you can set the reasoning effort (low/medium/high) or switch thinking on and off.</span>
-              <span language="zh-Hans">自动检测推理模型并在模型列表中以 🧠 标记。对于 LM Studio 会读取每个模型的选项，可调节推理强度（low/medium/high）或开关思考。</span>
-              <span language="zh-Hant">自動偵測推理模型，並在模型清單中以 🧠 標示。使用 LM Studio 時會讀取每個模型的選項，可調整推理強度（low/medium/high）或開關思考。</span>
-              <span language="es">Detecta los modelos de razonamiento y los marca con 🧠 en la lista de modelos. Con LM Studio lee las opciones de cada modelo para ajustar el nivel de razonamiento (low/medium/high) o activar y desactivar el pensamiento.</span>
-              <span language="ru">Распознаёт модели с рассуждением и отмечает их 🧠 в списке моделей. Для LM Studio считывает параметры каждой модели: можно выбрать уровень рассуждения (low/medium/high) или включить и выключить размышление.</span>
-              <span language="de">Erkennt Reasoning-Modelle und kennzeichnet sie in der Modellliste mit 🧠. Bei LM Studio werden die Optionen jedes Modells ausgelesen, sodass Sie den Reasoning-Aufwand (low/medium/high) einstellen oder das Denken ein- und ausschalten können.</span>
+              <span language="ja">推論モデルを自動検出してモデル一覧に<img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f9e0.svg" alt="🧠">を表示。LM Studioはモデルごとの設定を取得し、推論の深さ（low/medium/high）の調整や、思考のオン/オフ切り替えができます。</span>
+              <span language="en">Detects reasoning models and marks them with <img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f9e0.svg" alt="🧠"> in the model list. With LM Studio it reads each model's options, so you can set the reasoning effort (low/medium/high) or switch thinking on and off.</span>
+              <span language="zh-Hans">自动检测推理模型并在模型列表中以 <img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f9e0.svg" alt="🧠"> 标记。对于 LM Studio 会读取每个模型的选项，可调节推理强度（low/medium/high）或开关思考。</span>
+              <span language="zh-Hant">自動偵測推理模型，並在模型清單中以 <img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f9e0.svg" alt="🧠"> 標示。使用 LM Studio 時會讀取每個模型的選項，可調整推理強度（low/medium/high）或開關思考。</span>
+              <span language="es">Detecta los modelos de razonamiento y los marca con <img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f9e0.svg" alt="🧠"> en la lista de modelos. Con LM Studio lee las opciones de cada modelo para ajustar el nivel de razonamiento (low/medium/high) o activar y desactivar el pensamiento.</span>
+              <span language="ru">Распознаёт модели с рассуждением и отмечает их <img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f9e0.svg" alt="🧠"> в списке моделей. Для LM Studio считывает параметры каждой модели: можно выбрать уровень рассуждения (low/medium/high) или включить и выключить размышление.</span>
+              <span language="de">Erkennt Reasoning-Modelle und kennzeichnet sie in der Modellliste mit <img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f9e0.svg" alt="🧠">. Bei LM Studio werden die Optionen jedes Modells ausgelesen, sodass Sie den Reasoning-Aufwand (low/medium/high) einstellen oder das Denken ein- und ausschalten können.</span>
             </template>
           </p>
         </div>
         <div class="card">
-          <div class="icon">💬</div>
+          <div class="icon"><img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f4ac.svg" alt=""></div>
           <h3>
             <template type="language-group">
               <span language="ja">チャット履歴管理</span>
@@ -347,7 +349,7 @@
           </p>
         </div>
         <div class="card">
-          <div class="icon">🌓</div>
+          <div class="icon"><img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f313.svg" alt=""></div>
           <h3>
             <template type="language-group">
               <span language="ja">ダークモード / i18n</span>
@@ -372,7 +374,7 @@
           </p>
         </div>
         <div class="card">
-          <div class="icon">🐳</div>
+          <div class="icon"><img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f433.svg" alt=""></div>
           <h3>
             <template type="language-group">
               <span language="ja">Docker / Podman対応</span>
@@ -397,7 +399,7 @@
           </p>
         </div>
         <div class="card">
-          <div class="icon">⚡</div>
+          <div class="icon"><img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u26a1.svg" alt=""></div>
           <h3>
             <template type="language-group">
               <span language="ja">ストリーミング表示</span>
@@ -422,7 +424,7 @@
           </p>
         </div>
         <div class="card">
-          <div class="icon">🛡️</div>
+          <div class="icon"><img class="emoji" src="https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.051/svg/emoji_u1f6e1.svg" alt=""></div>
           <h3>
             <template type="language-group">
               <span language="ja">安全な表示</span>
