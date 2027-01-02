@@ -4,12 +4,16 @@ import {
   type ApiConfig,
   getApiKey,
   getAuthKey,
+  hasValidEndpoint,
   isInsecureRemoteEndpoint,
   isSendingApiKey,
+  providerSchema,
   type ReasoningSupport,
+  reasoningEffortSchema,
   setApiKey,
   setSendApiKey,
 } from "../lib/apiConfig";
+import { mentionsReasoning, parseModelIds } from "../lib/chatApi";
 import { forgetStoredApiKeys } from "../lib/configStorage";
 import {
   fetchLmStudioReasoning,
@@ -85,7 +89,11 @@ export function Settings({
 
   // Fetch the model list when the provider or endpoint changes
   useEffect(() => {
-    if (!config.endpoint) return;
+    if (!hasValidEndpoint(config)) {
+      setAvailableModels([]);
+      setModelsError("");
+      return;
+    }
 
     // OpenAI requires authentication, so skip when no API key is set
     const requiresAuth = config.provider === "openai";
@@ -125,17 +133,16 @@ export function Settings({
           throw new Error(`HTTP ${res.status}: ${errorText || res.statusText}`);
         }
 
-        const data = await res.json();
+        const data: unknown = await res.json();
         if (cancelled) return;
+        const modelIds = parseModelIds(config.provider, data);
 
-        // Parse the model list per provider and detect reasoning support
+        // Detect reasoning support per provider
         let modelInfos: ModelInfo[];
         if (config.provider === "ollama") {
-          const modelNames =
-            data.models?.map((m: { name: string }) => m.name) || [];
           // For Ollama, fetch each model's details to detect reasoning support
           modelInfos = await Promise.all(
-            modelNames.map(async (name: string) => {
+            modelIds.map(async (name) => {
               try {
                 const detailRes = await fetch(`${config.endpoint}/api/show`, {
                   method: "POST",
@@ -143,17 +150,12 @@ export function Settings({
                   body: JSON.stringify({ name }),
                 });
                 if (detailRes.ok) {
-                  const detail = await detailRes.json();
-                  // Detect from "reasoning" in the modelfile or parameters, or from the model name
-                  const modelfile = detail.modelfile?.toLowerCase() || "";
-                  const parameters = JSON.stringify(
-                    detail.parameters || {},
-                  ).toLowerCase();
-                  const reasoning: ReasoningSupport =
-                    modelfile.includes("reasoning") ||
-                    parameters.includes("reasoning")
-                      ? "effort"
-                      : guessReasoningSupport(name);
+                  // Detect from the model details, or from the model name
+                  const reasoning: ReasoningSupport = mentionsReasoning(
+                    await detailRes.json(),
+                  )
+                    ? "effort"
+                    : guessReasoningSupport(name);
                   return { id: name, reasoning };
                 }
               } catch {
@@ -164,13 +166,12 @@ export function Settings({
           );
         } else {
           // For OpenAI-compatible APIs, detect from the model name (they rarely expose details)
-          const modelIds = data.data?.map((m: { id: string }) => m.id) || [];
           // LM Studio's native API exposes each model's reasoning setting (effort / on-off)
           const lmStudioReasoning =
             config.provider === "lmstudio"
               ? await fetchLmStudioReasoning(config.endpoint, authKey)
               : new Map<string, LmStudioReasoning>();
-          modelInfos = modelIds.map((id: string) => {
+          modelInfos = modelIds.map((id) => {
             const info = findLmStudioReasoning(lmStudioReasoning, id);
             return {
               id,
@@ -261,7 +262,7 @@ export function Settings({
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-800 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:focus:ring-blue-900"
               value={config.provider}
               onChange={(e) => {
-                const newProvider = e.target.value as ApiConfig["provider"];
+                const newProvider = providerSchema.parse(e.target.value);
                 // Default endpoint for each provider
                 const defaultEndpoints: Record<ApiConfig["provider"], string> =
                   {
@@ -309,6 +310,15 @@ export function Settings({
               }}
               placeholder="https://api.openai.com"
             />
+            {!hasValidEndpoint(config) && (
+              <p
+                id="endpointError"
+                role="alert"
+                className="mt-1.5 text-sm text-red-600 dark:text-red-400"
+              >
+                {t("invalidEndpoint")}
+              </p>
+            )}
             {isInsecureRemoteEndpoint(config.endpoint) && (
               <p
                 id="endpointWarning"
@@ -462,8 +472,9 @@ export function Settings({
                 onChange={(e) =>
                   setConfig({
                     ...config,
-                    reasoningEffort: e.target
-                      .value as ApiConfig["reasoningEffort"],
+                    reasoningEffort: reasoningEffortSchema.parse(
+                      e.target.value,
+                    ),
                   })
                 }
               >

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import type { ApiConfig } from "../lib/apiConfig";
+import { type ApiConfig, hasValidEndpoint } from "../lib/apiConfig";
 import {
   buildChatRequest,
   type ChatMessage,
@@ -200,6 +200,7 @@ export function Chat({
 
     let reply: Message;
     try {
+      if (!hasValidEndpoint(config)) throw new Error(t("invalidEndpoint"));
       const startedAt = performance.now();
       const res = await fetch(request.url, request.init);
       if (!res.ok) {

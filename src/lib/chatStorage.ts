@@ -1,24 +1,28 @@
 import { type IDBPDatabase, openDB } from "idb";
-import type { ApiConfig } from "./apiConfig";
+import { providerSchema } from "./apiConfig";
 import { ensureObjectStore, runInStore } from "./idb";
+import { lenientArray, z } from "./zod";
 
-export type Message = {
-  role: string;
-  content: string;
-  model?: string;
-  provider?: ApiConfig["provider"];
-  reasoningEffort?: string;
-  tokensPerSecond?: number;
-  timestamp?: number;
-};
+const messageSchema = z.object({
+  role: z.string(),
+  content: z.string(),
+  model: z.string().optional().catch(undefined),
+  provider: providerSchema.optional().catch(undefined),
+  reasoningEffort: z.string().optional().catch(undefined),
+  tokensPerSecond: z.number().optional().catch(undefined),
+  timestamp: z.number().optional().catch(undefined),
+});
+export type Message = z.infer<typeof messageSchema>;
 
-export type ChatSession = {
-  id: string;
-  title: string;
-  messages: Message[];
-  createdAt: number;
-  updatedAt: number;
-};
+/** A session without a usable id or messages is invalid; other fields fall back. */
+const chatSessionSchema = z.object({
+  id: z.string(),
+  title: z.string().catch("New Chat"),
+  messages: z.array(messageSchema),
+  createdAt: z.number().catch(0),
+  updatedAt: z.number().catch(0),
+});
+export type ChatSession = z.infer<typeof chatSessionSchema>;
 
 // IndexedDB operations
 const CHAT_DB_NAME = "chat-history";
@@ -39,33 +43,42 @@ function openChatDB(): Promise<IDBPDatabase> {
  */
 export async function saveChatSession(session: ChatSession): Promise<void> {
   await runInStore(openChatDB, CHAT_STORE_NAME, "readwrite", async (store) => {
-    const stored: ChatSession | undefined = await store.get(session.id);
+    const stored = chatSessionSchema.safeParse(await store.get(session.id));
     await store.put({
       ...session,
-      createdAt: stored?.createdAt ?? session.createdAt,
+      createdAt: stored.data?.createdAt ?? session.createdAt,
     });
   });
 }
 
-/** Load a single chat session by id, or null if it doesn't exist. */
+/** Load a single chat session by id, or null if it doesn't exist or is invalid. */
 export async function loadChatSession(id: string): Promise<ChatSession | null> {
-  const session: ChatSession | undefined = await runInStore(
+  const session: unknown = await runInStore(
     openChatDB,
     CHAT_STORE_NAME,
     "readonly",
     (store) => store.get(id),
   );
-  return session || null;
+  return chatSessionSchema.safeParse(session).data ?? null;
 }
 
-/** Load all chat sessions, sorted most-recently-updated first. */
+/**
+ * Load all chat sessions, sorted most-recently-updated first.
+ * Invalid ones are left out but stay stored.
+ */
 export async function loadAllChatSessions(): Promise<ChatSession[]> {
-  const sessions: ChatSession[] = await runInStore(
+  const stored: unknown[] = await runInStore(
     openChatDB,
     CHAT_STORE_NAME,
     "readonly",
     (store) => store.getAll(),
   );
+  const sessions = lenientArray(chatSessionSchema).parse(stored);
+  if (sessions.length < stored.length) {
+    console.warn(
+      `Skipped ${stored.length - sessions.length} invalid chat session(s)`,
+    );
+  }
   // Sort by last update, newest first
   return sessions.sort((a, b) => b.updatedAt - a.updatedAt);
 }

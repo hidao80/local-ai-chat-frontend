@@ -1,3 +1,5 @@
+import { z } from "./zod";
+
 /** i18n keys for user-resolvable hints about an IndexedDB failure. */
 export type StorageErrorMessageKey =
   | "storageErrorBlocked"
@@ -26,15 +28,9 @@ const MESSAGE_KEY_BY_ERROR_NAME: Record<string, StorageErrorMessageKey> = {
 export function getStorageErrorMessageKey(
   error: unknown,
 ): StorageErrorMessageKey {
-  const name =
-    typeof error === "object" && error !== null && "name" in error
-      ? error.name
-      : undefined;
-  if (
-    typeof name === "string" &&
-    Object.hasOwn(MESSAGE_KEY_BY_ERROR_NAME, name)
-  ) {
-    return MESSAGE_KEY_BY_ERROR_NAME[name];
+  const { data } = z.object({ name: z.string() }).safeParse(error);
+  if (data && Object.hasOwn(MESSAGE_KEY_BY_ERROR_NAME, data.name)) {
+    return MESSAGE_KEY_BY_ERROR_NAME[data.name];
   }
   return "storageErrorUnknown";
 }

@@ -1,5 +1,6 @@
 import { IDBFactory } from "fake-indexeddb";
-import { beforeEach, describe, expect, it } from "vitest";
+import { openDB } from "idb";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ChatSession,
   deleteChatSession,
@@ -74,6 +75,32 @@ describe("chatStorage", () => {
     await deleteChatSession("a");
     expect(await loadChatSession("a")).toBeNull();
     expect((await loadAllChatSessions()).map((s) => s.id)).toEqual(["b"]);
+  });
+
+  it("leaves invalid sessions out but keeps them stored", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await saveChatSession(makeSession("good", 100));
+    const db = await openDB("chat-history", 1);
+    await db.put("sessions", { id: "bad", messages: "x" });
+    await db.put("sessions", {
+      ...makeSession("partial", 200),
+      title: 1,
+      messages: [{ role: "user", content: "hi", tokensPerSecond: "fast" }],
+    });
+
+    expect((await loadAllChatSessions()).map((s) => s.id)).toEqual([
+      "partial",
+      "good",
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(await loadChatSession("bad")).toBeNull();
+    expect(await loadChatSession("partial")).toMatchObject({
+      title: "New Chat",
+      messages: [{ role: "user", content: "hi" }],
+    });
+    expect(await db.count("sessions")).toBe(3);
+    db.close();
+    warn.mockRestore();
   });
 
   describe("error handling", () => {

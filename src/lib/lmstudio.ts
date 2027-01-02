@@ -1,4 +1,5 @@
 import type { ReasoningSupport } from "./apiConfig";
+import { lenientArray, z } from "./zod";
 
 /** Reasoning settings that select an effort level (as opposed to plain "on"/"off"). */
 const EFFORT_OPTIONS = new Set(["low", "medium", "high"]);
@@ -10,18 +11,25 @@ export type LmStudioReasoning = {
   defaultOn: boolean;
 };
 
-type NativeModel = {
-  key?: unknown;
-  variants?: unknown;
-  selected_variant?: unknown;
-  capabilities?: {
-    reasoning?: { allowed_options?: unknown; default?: unknown };
-  };
-};
+/** A model that declares its reasoning options; `models` entries not matching this are left out. */
+const nativeModelSchema = z.object({
+  key: z.string().optional().catch(undefined),
+  variants: lenientArray(z.string()).catch([]),
+  selected_variant: z.string().optional().catch(undefined),
+  capabilities: z.object({
+    reasoning: z.object({
+      allowed_options: lenientArray(z.string()),
+      default: z.unknown().optional(),
+    }),
+  }),
+});
+const nativeModelsSchema = z.object({
+  models: lenientArray(nativeModelSchema),
+});
 
 /** Classify `capabilities.reasoning.allowed_options` of LM Studio's native API. */
-function classifyOptions(options: unknown[]): ReasoningSupport {
-  if (options.some((o) => EFFORT_OPTIONS.has(o as string))) return "effort";
+function classifyOptions(options: string[]): ReasoningSupport {
+  if (options.some((o) => EFFORT_OPTIONS.has(o))) return "effort";
   if (options.includes("on")) {
     return options.includes("off") ? "toggle" : "fixed";
   }
@@ -37,21 +45,19 @@ export function parseLmStudioReasoning(
   data: unknown,
 ): Map<string, LmStudioReasoning> {
   const result = new Map<string, LmStudioReasoning>();
-  const models = (data as { models?: unknown } | null)?.models;
-  if (!Array.isArray(models)) return result;
-  for (const model of models as NativeModel[]) {
-    const reasoning = model?.capabilities?.reasoning;
-    const options = reasoning?.allowed_options;
-    if (!Array.isArray(options)) continue;
+  const parsed = nativeModelsSchema.safeParse(data);
+  if (!parsed.success) return result;
+  for (const model of parsed.data.models) {
+    const { allowed_options: options, default: defaultOption } =
+      model.capabilities.reasoning;
     const support = classifyOptions(options);
     if (support === "none") continue;
     const info: LmStudioReasoning = {
       support,
-      defaultOn: reasoning?.default !== "off",
+      defaultOn: defaultOption !== "off",
     };
-    const variants = Array.isArray(model.variants) ? model.variants : [];
-    for (const id of [model.key, model.selected_variant, ...variants]) {
-      if (typeof id === "string") result.set(id, info);
+    for (const id of [model.key, model.selected_variant, ...model.variants]) {
+      if (id !== undefined) result.set(id, info);
     }
   }
   return result;

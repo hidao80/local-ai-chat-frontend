@@ -3,6 +3,7 @@ import {
   type ApiConfig,
   getApiKey,
   getAuthKey,
+  hasValidEndpoint,
   isInsecureRemoteEndpoint,
   isSendingApiKey,
   migrateApiKey,
@@ -114,5 +115,24 @@ describe("isInsecureRemoteEndpoint", () => {
     "",
   ])("does not flag %s", (endpoint) => {
     expect(isInsecureRemoteEndpoint(endpoint)).toBe(false);
+  });
+});
+
+describe("hasValidEndpoint", () => {
+  it.each([
+    ["https://api.openai.com", true],
+    ["http://localhost:1234", true],
+    ["http://[::1]:8080/base", true],
+    ["/ollama", true],
+    ["//example.com", false],
+    ["localhost:1234", false],
+    ["ftp://example.com", false],
+    ["", false],
+  ])("%s -> %s", (endpoint, expected) => {
+    expect(hasValidEndpoint({ provider: "openai", endpoint })).toBe(expected);
+  });
+
+  it("ignores the endpoint for GPT4ALL, which uses the dev proxy", () => {
+    expect(hasValidEndpoint({ provider: "gpt4all", endpoint: "" })).toBe(true);
   });
 });

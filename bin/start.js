@@ -7,6 +7,7 @@ import { createServer } from 'http';
 import { isIP } from 'net';
 import { createRequire } from 'module';
 import sirv from 'sirv';
+import { z } from 'zod';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(__dirname, '..');
@@ -17,11 +18,14 @@ const PORT = process.env.PORT || '3000';
 const HOST = process.env.HOST || 'localhost';
 const HOSTNAME = /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 
-if (!/^\d{1,5}$/.test(PORT) || Number(PORT) < 1 || Number(PORT) > 65535) {
+const portSchema = z.string().regex(/^\d{1,5}$/).transform(Number).pipe(z.number().min(1).max(65535));
+const hostSchema = z.string().refine((host) => isIP(host) !== 0 || HOSTNAME.test(host));
+
+if (!portSchema.safeParse(PORT).success) {
   console.error(`Invalid PORT: ${JSON.stringify(PORT)} (expected 1-65535)`);
   process.exit(1);
 }
-if (!isIP(HOST) && !HOSTNAME.test(HOST)) {
+if (!hostSchema.safeParse(HOST).success) {
   console.error(`Invalid HOST: ${JSON.stringify(HOST)} (expected a hostname or IP address)`);
   process.exit(1);
 }

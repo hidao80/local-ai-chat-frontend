@@ -3,19 +3,14 @@ import { useTranslation } from "react-i18next";
 import { Toaster } from "sonner";
 import { Chat } from "./components/Chat";
 import { Settings } from "./components/Settings";
-import { type ApiConfig, migrateApiKey } from "./lib/apiConfig";
+import { type ApiConfig, DEFAULT_CONFIG, migrateApiKey } from "./lib/apiConfig";
 import { loadConfigFromDB, saveConfigToDB } from "./lib/configStorage";
 import { notifyStorageError } from "./lib/notifyStorageError";
 
 /** Root component: owns global config/theme/i18n state and switches between the Settings and Chat views. */
 function App() {
   const { t, i18n } = useTranslation();
-  const [config, setConfig] = useState<ApiConfig>({
-    endpoint: "https://api.openai.com",
-    provider: "openai",
-    model: undefined,
-    reasoningEffort: "medium",
-  });
+  const [config, setConfig] = useState<ApiConfig>(DEFAULT_CONFIG);
   const [showSettings, setShowSettings] = useState(true);
   const [systemPrompts, setSystemPrompts] = useState<Record<string, string>>(
     {},

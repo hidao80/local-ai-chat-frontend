@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   installIdbGate,
+  LM_STUDIO,
   mockLmStudio,
   openLmStudioSettings,
   releaseIdbGate,
@@ -137,6 +138,37 @@ test.describe("Config loading", () => {
     await expect(page.locator("#apikey")).toHaveValue("stored-key");
   });
 });
+
+// "llm-server" would resolve to a path on the app's own origin
+for (const endpoint of ["localhost:1234", "llm-server"]) {
+  test(`reports the invalid endpoint ${endpoint} and sends nothing to it`, async ({
+    page,
+  }) => {
+    await mockLmStudio(page, { models: [{ key: "m" }] });
+    await openLmStudioSettings(page);
+    const requests: string[] = [];
+    page.on("request", (r) => {
+      // The list request of the previous, valid endpoint may still be under way
+      if (r.url().includes("/v1/") && !r.url().startsWith(LM_STUDIO)) {
+        requests.push(r.url());
+      }
+    });
+
+    await page.locator("#endpoint").fill(endpoint);
+    await page.locator("#endpoint").press("Enter");
+    await expect(page.locator("#endpointError")).toBeVisible();
+    await expect(page.locator("#model")).toHaveCount(0);
+
+    await toChat(page);
+    const input = page.getByPlaceholder("Type a message...");
+    await input.fill("hi");
+    await input.press("Enter");
+    await expect(
+      page.getByText("Error: Enter a URL that starts with"),
+    ).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+}
 
 test.describe("Insecure endpoint warning", () => {
   test.beforeEach(async ({ page }) => {

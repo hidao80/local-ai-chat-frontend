@@ -1,4 +1,5 @@
 import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
+import { openDB } from "idb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   forgetStoredApiKeys,
@@ -29,6 +30,14 @@ function createEmptyDB(version: number): Promise<void> {
     };
     req.onerror = () => reject(req.error);
   });
+}
+
+/** Store `value` as the config record, bypassing `saveConfigToDB`. */
+async function storeRaw(value: unknown) {
+  await saveConfigToDB(config);
+  const db = await openDB(DB_NAME, 1);
+  await db.put("config", value, "main");
+  db.close();
 }
 
 /** Make the next object store call abort its transaction instead of running. */
@@ -96,9 +105,81 @@ describe("configStorage", () => {
       expect(loaded?.systemPrompts).toEqual(config.systemPrompts);
     });
 
+    it("forgets a key stored in the legacy apiKey field", async () => {
+      await storeRaw({ ...config, apiKey: "legacy" });
+      await forgetStoredApiKeys();
+      const loaded = await loadConfigFromDB();
+      expect(loaded).not.toHaveProperty("apiKey");
+      expect(loaded?.endpoint).toBe(config.endpoint);
+    });
+
     it("forgets nothing when no config is stored", async () => {
       await forgetStoredApiKeys();
       expect(await loadConfigFromDB()).toBeNull();
+    });
+  });
+
+  describe("validation", () => {
+    it("drops only the invalid fields", async () => {
+      await storeRaw({
+        ...config,
+        model: 1,
+        dark: "yes",
+        apiKeys: { ollama: "secret", openai: 5 },
+        systemPrompts: { a: "keep", b: null },
+      });
+      const loaded = await loadConfigFromDB();
+      expect(loaded).toMatchObject({
+        endpoint: config.endpoint,
+        provider: "ollama",
+        lang: "ja",
+        apiKeys: { ollama: "secret" },
+        systemPrompts: { a: "keep" },
+      });
+      expect(loaded?.model).toBeUndefined();
+      expect(loaded?.dark).toBeUndefined();
+    });
+
+    it("keeps the legacy apiKey for migration", async () => {
+      await storeRaw({ ...config, apiKey: "legacy" });
+      expect((await loadConfigFromDB())?.apiKey).toBe("legacy");
+    });
+
+    it("turns invalid key switches off", async () => {
+      await storeRaw({ ...config, saveApiKeys: "x", sendApiKey: "x" });
+      const loaded = await loadConfigFromDB();
+      expect(loaded?.saveApiKeys).toBe(false);
+      expect(loaded?.sendApiKey?.ollama).toBe(false);
+    });
+
+    it.each([
+      ["provider", { provider: "unknown" }],
+      ["endpoint", { endpoint: 1 }],
+    ])(
+      "resets the connection but keeps the rest when %s is invalid",
+      async (_, invalid) => {
+        await storeRaw({
+          ...config,
+          ...invalid,
+          apiKey: "legacy",
+          apiKeys: { ollama: "secret" },
+        });
+        const loaded = await loadConfigFromDB();
+        expect(loaded).toMatchObject({
+          provider: "openai",
+          endpoint: "https://api.openai.com",
+          apiKeys: { ollama: "secret" },
+          systemPrompts: config.systemPrompts,
+        });
+        expect(loaded?.model).toBeUndefined();
+        // Its provider is unknown, so it must not become the OpenAI key
+        expect(loaded?.apiKey).toBeUndefined();
+      },
+    );
+
+    it("falls back to the defaults for a record that is not an object", async () => {
+      await storeRaw("broken");
+      expect((await loadConfigFromDB())?.provider).toBe("openai");
     });
   });
 

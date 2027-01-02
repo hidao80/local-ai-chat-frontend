@@ -1,22 +1,88 @@
-type Provider = "openai" | "lmstudio" | "gpt4all" | "ollama" | "llamacpp";
+import { z } from "./zod";
 
-/** Connection settings for the configured LLM endpoint. */
-export type ApiConfig = {
-  endpoint: string;
-  provider: Provider;
+export const providerSchema = z.enum([
+  "openai",
+  "lmstudio",
+  "gpt4all",
+  "ollama",
+  "llamacpp",
+]);
+
+export const reasoningEffortSchema = z.enum(["low", "medium", "high"]);
+
+/**
+ * - `effort`: selectable level (low/medium/high)
+ * - `toggle`: can be switched on/off
+ * - `fixed`: always reasons, not configurable
+ * - `none`: no reasoning
+ */
+const reasoningSupportSchema = z.enum(["effort", "toggle", "fixed", "none"]);
+export type ReasoningSupport = z.infer<typeof reasoningSupportSchema>;
+
+/** One optional value per provider. */
+function perProvider<T extends z.ZodType>(value: T) {
+  return z.object({
+    openai: value.optional(),
+    lmstudio: value.optional(),
+    gpt4all: value.optional(),
+    ollama: value.optional(),
+    llamacpp: value.optional(),
+  });
+}
+
+/**
+ * Connection settings for the configured LLM endpoint.
+ * Only `provider` and `endpoint` can fail: an invalid optional field falls back
+ * on its own, so one bad value does not discard the rest of a stored config.
+ * Invalid key switches fall back to off, because unset means "send" / "save".
+ */
+export const apiConfigSchema = z.object({
+  endpoint: z.string(),
+  provider: providerSchema,
   /** API keys per provider. A key is only ever sent while its own provider is selected. */
-  apiKeys?: Partial<Record<Provider, string>>;
+  apiKeys: perProvider(z.string().catch("")).catch({}).optional(),
   /** Per-provider switch for sending the API key; unset means "send". */
-  sendApiKey?: Partial<Record<Provider, boolean>>;
+  sendApiKey: perProvider(z.boolean().catch(false))
+    .catch({
+      openai: false,
+      lmstudio: false,
+      gpt4all: false,
+      ollama: false,
+      llamacpp: false,
+    })
+    .optional(),
   /** Whether API keys are persisted to IndexedDB; unset means "save". Keys are stored unencrypted. */
-  saveApiKeys?: boolean;
-  model?: string;
-  reasoningEffort?: "low" | "medium" | "high";
+  saveApiKeys: z.boolean().catch(false).optional(),
+  model: z.string().optional().catch(undefined),
+  reasoningEffort: reasoningEffortSchema.catch("medium").optional(),
   /** How the selected model's reasoning can be controlled, as detected from the model list. */
-  reasoningSupport?: ReasoningSupport;
+  reasoningSupport: reasoningSupportSchema.optional().catch(undefined),
   /** User's ON/OFF choice for a "toggle" model; undefined keeps the model default. */
-  reasoningEnabled?: boolean;
+  reasoningEnabled: z.boolean().optional().catch(undefined),
+});
+export type ApiConfig = z.infer<typeof apiConfigSchema>;
+
+/** The config used until the user changes it. */
+export const DEFAULT_CONFIG: ApiConfig = {
+  endpoint: "https://api.openai.com",
+  provider: "openai",
+  model: undefined,
+  reasoningEffort: "medium",
 };
+
+/** An `http(s)` URL, or a path on this site (for a reverse proxy). */
+const endpointSchema = z.union([
+  z.url({ protocol: /^https?$/ }),
+  z.string().regex(/^\/(?!\/)/),
+]);
+
+/** Whether requests can be sent to the configured endpoint. GPT4ALL always uses the dev proxy instead. */
+export function hasValidEndpoint(config: ApiConfig): boolean {
+  return (
+    config.provider === "gpt4all" ||
+    endpointSchema.safeParse(config.endpoint).success
+  );
+}
 
 /** The API key saved for the selected provider (shown in the settings form). */
 export function getApiKey(config: ApiConfig): string {
@@ -83,11 +149,3 @@ export function migrateApiKey(
   if (!apiKey || config.apiKeys?.[config.provider] !== undefined) return config;
   return setApiKey(config, apiKey);
 }
-
-/**
- * - `effort`: selectable level (low/medium/high)
- * - `toggle`: can be switched on/off
- * - `fixed`: always reasons, not configurable
- * - `none`: no reasoning
- */
-export type ReasoningSupport = "effort" | "toggle" | "fixed" | "none";

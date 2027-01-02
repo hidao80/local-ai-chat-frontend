@@ -1,5 +1,7 @@
+import i18n from "i18next";
 import { type ApiConfig, getAuthKey } from "./apiConfig";
 import { getReasoningRequest, resolveReasoningSupport } from "./reasoning";
+import { lenientArray, z } from "./zod";
 
 /** A message as sent to the LLM API (role and content only). */
 export type ChatMessage = { role: string; content: string };
@@ -92,20 +94,77 @@ export function buildChatRequest(
   };
 }
 
-type OpenAIChunk = {
-  choices?: { delta?: { content?: string }; message?: { content?: string } }[];
-  usage?: { completion_tokens?: number };
-  error?: unknown;
-};
+/** Token counts and timings are only informative, so an invalid one is ignored. */
+const statSchema = z.number().optional().catch(undefined);
 
-type OllamaChunk = {
-  message?: { content?: string };
-  done?: boolean;
-  eval_count?: number;
+/** Text of a message or delta; servers also send null for "nothing". */
+const textSchema = z.object({ content: z.string().nullish() }).nullish();
+
+const openAIChunkSchema = z.object({
+  choices: z
+    .array(z.object({ delta: textSchema, message: textSchema }))
+    .nullish(),
+  usage: z
+    .object({ completion_tokens: statSchema })
+    .optional()
+    .catch(undefined),
+  error: z.unknown().optional(),
+});
+
+const ollamaChunkSchema = z.object({
+  message: textSchema,
+  done: z.boolean().nullish(),
+  eval_count: statSchema,
   /** Nanoseconds spent generating `eval_count` tokens. */
-  eval_duration?: number;
-  error?: unknown;
-};
+  eval_duration: statSchema,
+  error: z.unknown().optional(),
+});
+type OllamaChunk = z.infer<typeof ollamaChunkSchema>;
+
+/** Validate a server response; the error shown to the user names the first invalid field. */
+function parseResponse<T>(schema: z.ZodType<T>, data: unknown): T {
+  const result = schema.safeParse(data);
+  if (result.success) return result.data;
+  const { path, message } = result.error.issues[0];
+  const field = path.length > 0 ? `${path.join(".")}: ` : "";
+  throw new Error(`${i18n.t("unexpectedResponse")} (${field}${message})`);
+}
+
+const ollamaModelsSchema = z.object({
+  models: lenientArray(z.object({ name: z.string() })).nullish(),
+});
+const openAIModelsSchema = z.object({
+  data: lenientArray(z.object({ id: z.string() })).nullish(),
+});
+
+/** Model ids from a provider's model-list response; entries without an id are left out. */
+export function parseModelIds(
+  provider: ApiConfig["provider"],
+  data: unknown,
+): string[] {
+  if (provider === "ollama") {
+    const { models } = parseResponse(ollamaModelsSchema, data);
+    return models?.map((m) => m.name) ?? [];
+  }
+  const { data: models } = parseResponse(openAIModelsSchema, data);
+  return models?.map((m) => m.id) ?? [];
+}
+
+const ollamaDetailSchema = z.object({
+  modelfile: z.string().optional().catch(undefined),
+  parameters: z.unknown().optional(),
+});
+
+/** Whether Ollama's `/api/show` response mentions "reasoning" in the modelfile or parameters. */
+export function mentionsReasoning(data: unknown): boolean {
+  const { modelfile = "", parameters } = parseResponse(
+    ollamaDetailSchema,
+    data,
+  );
+  return `${modelfile}\n${JSON.stringify(parameters ?? {})}`
+    .toLowerCase()
+    .includes("reasoning");
+}
 
 /** Yield complete lines from a streamed body as they arrive. */
 async function* readLines(body: ReadableStream<Uint8Array>) {
@@ -125,8 +184,8 @@ async function* readLines(body: ReadableStream<Uint8Array>) {
 
 function errorMessage(error: unknown): string {
   if (typeof error === "string") return error;
-  const message = (error as { message?: unknown } | null)?.message;
-  return typeof message === "string" ? message : JSON.stringify(error);
+  const result = z.object({ message: z.string() }).safeParse(error);
+  return result.success ? result.data.message : JSON.stringify(error);
 }
 
 /**
@@ -149,7 +208,7 @@ export async function readChatResponse(
   const contentType = res.headers.get("content-type") ?? "";
   let content = "";
   let firstTextAt: number | undefined;
-  const append = (text: string | undefined) => {
+  const append = (text: string | null | undefined) => {
     if (!text) return;
     firstTextAt ??= now();
     content += text;
@@ -164,7 +223,7 @@ export async function readChatResponse(
       if (!line.startsWith("data:")) continue;
       const data = line.slice(5).trim();
       if (data === "[DONE]") break;
-      const chunk = JSON.parse(data) as OpenAIChunk;
+      const chunk = parseResponse(openAIChunkSchema, JSON.parse(data));
       if (chunk.error) throw new Error(errorMessage(chunk.error));
       append(chunk.choices?.[0]?.delta?.content);
       completionTokens = chunk.usage?.completion_tokens ?? completionTokens;
@@ -180,7 +239,7 @@ export async function readChatResponse(
     let final: OllamaChunk | undefined;
     for await (const line of readLines(res.body)) {
       if (!line.trim()) continue;
-      const chunk = JSON.parse(line) as OllamaChunk;
+      const chunk = parseResponse(ollamaChunkSchema, JSON.parse(line));
       if (chunk.error) throw new Error(errorMessage(chunk.error));
       append(chunk.message?.content);
       if (chunk.done) final = chunk;
@@ -196,10 +255,10 @@ export async function readChatResponse(
   }
 
   // Non-streaming JSON: the whole reply arrives at once
-  const data = await res.json();
+  const data: unknown = await res.json();
   const requestSeconds = (now() - startedAt) / 1000;
   if (provider === "ollama") {
-    const ollama = data as OllamaChunk;
+    const ollama = parseResponse(ollamaChunkSchema, data);
     append(ollama.message?.content);
     return {
       content,
@@ -209,7 +268,7 @@ export async function readChatResponse(
         : requestSeconds,
     };
   }
-  const openai = data as OpenAIChunk;
+  const openai = parseResponse(openAIChunkSchema, data);
   append(openai.choices?.[0]?.message?.content);
   return {
     content,

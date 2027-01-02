@@ -3,6 +3,8 @@ import type { ApiConfig } from "./apiConfig";
 import {
   buildChatRequest,
   type ChatResult,
+  mentionsReasoning,
+  parseModelIds,
   readChatResponse,
   resolveModel,
   tokensPerSecond,
@@ -224,6 +226,79 @@ describe("readChatResponse", () => {
       completionTokens: 8,
       generationSeconds: 0.5,
     });
+  });
+});
+
+describe("response validation", () => {
+  const read = (res: Response, provider: ApiConfig["provider"] = "openai") =>
+    readChatResponse(res, provider, () => {}, { startedAt: 0 });
+
+  it("accepts null content and usage in SSE chunks", async () => {
+    const res = streamed(
+      [
+        'data: {"choices":[{"delta":{"content":null}}],"usage":null}\n\n',
+        'data: {"choices":[{"delta":{"content":"ok"}}],"usage":null}\n\n',
+        'data: {"choices":[],"usage":{"completion_tokens":3}}\n\n',
+      ],
+      "text/event-stream",
+    );
+    expect(await read(res)).toMatchObject({
+      content: "ok",
+      completionTokens: 3,
+    });
+  });
+
+  it("ignores an invalid token count", async () => {
+    const res = Response.json({
+      choices: [{ message: { content: "ok" } }],
+      usage: { completion_tokens: "many" },
+    });
+    const result = await read(res);
+    expect(result.content).toBe("ok");
+    expect(result.completionTokens).toBeUndefined();
+  });
+
+  it("names the invalid field of a malformed reply", async () => {
+    const sse = streamed(
+      ['data: {"choices":[{"delta":{"content":5}}]}\n\n'],
+      "text/event-stream",
+    );
+    await expect(read(sse)).rejects.toThrow("choices.0.delta.content");
+    await expect(
+      read(Response.json({ message: { content: 5 } }), "ollama"),
+    ).rejects.toThrow("message.content");
+    await expect(read(Response.json(null))).rejects.toThrow("expected object");
+  });
+});
+
+describe("parseModelIds", () => {
+  it("reads each provider's list and skips entries without an id", () => {
+    expect(
+      parseModelIds("ollama", { models: [{ name: "a" }, {}, null] }),
+    ).toEqual(["a"]);
+    expect(parseModelIds("openai", { data: [{ id: "b" }, { id: 1 }] })).toEqual(
+      ["b"],
+    );
+  });
+
+  it("returns no models when the list is missing or null", () => {
+    expect(parseModelIds("openai", {})).toEqual([]);
+    expect(parseModelIds("ollama", { models: null })).toEqual([]);
+  });
+
+  it("rejects a list of the wrong type", () => {
+    expect(() => parseModelIds("openai", { data: "x" })).toThrow("data");
+  });
+});
+
+describe("mentionsReasoning", () => {
+  it.each([
+    [{ modelfile: "PARAMETER Reasoning on" }, true],
+    [{ parameters: { reasoning: true } }, true],
+    [{ modelfile: 1, parameters: "temperature 1" }, false],
+    [{}, false],
+  ])("%o -> %s", (detail, expected) => {
+    expect(mentionsReasoning(detail)).toBe(expected);
   });
 });
 
