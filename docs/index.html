@@ -16,9 +16,10 @@
 <meta name="twitter:description" content="Privacy-first, browser-based chat UI for local LLMs. Bring your own provider as the backend.">
 <meta name="twitter:image" content="https://hidao80.github.io/local-ai-chat-frontend/social-preview.png">
 <link rel="icon" href="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4ac.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans@6.0.0/index.css" integrity="sha384-zpGU2mn/+bqI0qjKcyTzb7naol7oTKDi6S6Y7JmNZGx6HiVdAQrDY92JDeQQHaKL" crossorigin="anonymous">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans-mono@6.0.0/index.css" integrity="sha384-YD4qW/V8Z7Z58AELKY87FfOacihWBSDep0LP7z4hO0mcQwwteTQjJO1ymzMg9E8M" crossorigin="anonymous">
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans@6.0.0/files/noto-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans-mono@6.0.0/files/noto-sans-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin="anonymous">
 <link rel="stylesheet" href="style.css">
+<noscript><style>html body{visibility:visible!important}</style></noscript>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -98,12 +99,12 @@
 <main>
   <section class="hero">
     <div class="wrap">
-      <img class="hero-preview" src="social-preview.png" alt="local-ai-chat-frontend" width="1280" height="640" loading="lazy">
+      <img class="hero-preview" src="social-preview.webp" srcset="social-preview-720.webp 720w, social-preview.webp 1280w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" alt="local-ai-chat-frontend" width="1280" height="640" fetchpriority="high">
       <div class="badges">
-        <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT">
-        <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/lint.yml/badge.svg" alt="Lint status">
-        <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/audit.yml/badge.svg" alt="Audit status">
-        <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/test.yml/badge.svg" alt="Test status">
+        <img src="https://img.shields.io/badge/License-MIT-yellow.svg" width="82" height="20" alt="License: MIT">
+        <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/lint.yml/badge.svg" width="98" height="20" alt="Lint status">
+        <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/audit.yml/badge.svg" width="106" height="20" alt="Audit status">
+        <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/test.yml/badge.svg" width="101" height="20" alt="Test status">
       </div>
       <h1>
         <template type="language-group">
@@ -178,7 +179,7 @@
     <div class="wrap">
       <div class="screens">
         <figure>
-          <img src="https://github.com/user-attachments/assets/c29e1f02-bd8e-4996-af37-a130e78abf5d" alt="Settings screen" loading="lazy">
+          <img src="https://github.com/user-attachments/assets/c29e1f02-bd8e-4996-af37-a130e78abf5d" alt="Settings screen" width="751" height="819" loading="lazy">
           <figcaption>
             <template type="language-group">
               <span language="ja">設定画面 — プロバイダー・モデル切替</span>
@@ -192,7 +193,7 @@
           </figcaption>
         </figure>
         <figure>
-          <img src="https://github.com/user-attachments/assets/e2aa651b-6ec8-4bac-90f2-299c5830523e" alt="Chat screen" loading="lazy">
+          <img src="https://github.com/user-attachments/assets/e2aa651b-6ec8-4bac-90f2-299c5830523e" alt="Chat screen" width="751" height="819" loading="lazy">
           <figcaption>
             <template type="language-group">
               <span language="ja">チャット画面 — Markdown表示・応答速度計測</span>
@@ -206,7 +207,7 @@
           </figcaption>
         </figure>
         <figure>
-          <img src="https://github.com/user-attachments/assets/132f6ac9-8b38-4799-a9b7-2c3044abeeaa" alt="Chat history menu" loading="lazy">
+          <img src="https://github.com/user-attachments/assets/132f6ac9-8b38-4799-a9b7-2c3044abeeaa" alt="Chat history menu" width="751" height="819" loading="lazy">
           <figcaption>
             <template type="language-group">
               <span language="ja">チャット履歴 — IndexedDBに永続保存</span>

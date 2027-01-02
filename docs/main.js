@@ -1,5 +1,8 @@
 (function () {
     var root = document.documentElement;
+    // The page stays hidden until its texts are in place, so nothing shifts.
+    // Set first: the images still show if the language library failed to load.
+    root.classList.add("ready");
     var select = document.getElementById("langSelect");
     var supported = ["ja", "en", "zh-Hans", "zh-Hant", "es", "ru", "de"];
 
