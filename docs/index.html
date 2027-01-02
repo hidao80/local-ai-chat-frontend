@@ -11,11 +11,11 @@
 <meta property="og:image" content="https://hidao80.github.io/local-ai-chat-frontend/social-preview.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="local-ai-chat-frontend">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="local-ai-chat-frontend">
 <meta name="twitter:description" content="Privacy-first, browser-based chat UI for local LLMs. Bring your own provider as the backend.">
 <meta name="twitter:image" content="https://hidao80.github.io/local-ai-chat-frontend/social-preview.png">
-<link rel="icon" href="favicon.png" type="image/png">
+<link rel="icon" href="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4ac.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">
 {
@@ -95,7 +95,7 @@
       <img class="hero-preview" src="social-preview.png" alt="local-ai-chat-frontend" width="1280" height="640" loading="lazy">
       <div class="badges">
         <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT">
-        <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/build.yml/badge.svg" alt="Build status">
+        <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/lint.yml/badge.svg" alt="Lint status">
         <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/audit.yml/badge.svg" alt="Audit status">
         <img src="https://github.com/hidao80/local-ai-chat-frontend/actions/workflows/test.yml/badge.svg" alt="Test status">
       </div>
@@ -156,7 +156,7 @@
           <code>npx local-ai-chat-frontend</code>
           <button class="copy-btn" type="button" aria-label="Copy command">
             <svg class="icon-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            <svg class="icon-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
           </button>
         </div>
       </div>
@@ -246,12 +246,12 @@
           </h3>
           <p>
             <template type="language-group">
-              <span language="ja">設定・APIキー・会話はこのブラウザのIndexedDBに保存されます（暗号化なし）。APIキーはそのプロバイダーの接続先にだけ送られ、プロバイダーごとに送信しない・保存しない設定もできます。バックエンドもサーバー側のログ収集もありません。</span>
-              <span language="en">Settings, API keys, and chats are stored in this browser's IndexedDB (not encrypted). A key is sent only to its own provider's endpoint, and you can turn off sending or saving it. No backend, no server-side logging.</span>
-              <span language="zh">设置、API 密钥和对话保存在本浏览器的 IndexedDB 中（未加密）。API 密钥只会发送到对应提供商的端点，也可以按提供商关闭发送或保存。没有后端，也没有服务器端日志。</span>
-              <span language="es">La configuración, las claves de API y los chats se guardan en el IndexedDB de este navegador (sin cifrar). Cada clave solo se envía al endpoint de su proveedor, y puedes desactivar su envío o su guardado. Sin backend ni registros en servidores.</span>
-              <span language="ru">Настройки, API-ключи и чаты хранятся в IndexedDB этого браузера (без шифрования). Ключ отправляется только на эндпоинт своего провайдера, а его отправку или сохранение можно отключить. Нет бэкенда и серверных логов.</span>
-              <span language="de">Einstellungen, API-Schlüssel und Chats werden in der IndexedDB dieses Browsers gespeichert (unverschlüsselt). Ein Schlüssel wird nur an den Endpunkt seines eigenen Anbieters gesendet, und Sie können das Senden oder Speichern abschalten. Kein Backend, keine serverseitige Protokollierung.</span>
+              <span language="ja">設定・APIキー・会話はこのブラウザのIndexedDBに保存され、APIキーは暗号化されます（httpsまたはlocalhostで開いた場合）。APIキーはそのプロバイダーの接続先にだけ送られ、プロバイダーごとに送信しない・保存しない設定もできます。バックエンドもサーバー側のログ収集もありません。</span>
+              <span language="en">Settings, API keys, and chats are stored in this browser's IndexedDB, with API keys encrypted (when opened over https or from localhost). A key is sent only to its own provider's endpoint, and you can turn off sending or saving it. No backend, no server-side logging.</span>
+              <span language="zh">设置、API 密钥和对话保存在本浏览器的 IndexedDB 中，其中 API 密钥会加密保存（通过 https 或 localhost 打开时）。API 密钥只会发送到对应提供商的端点，也可以按提供商关闭发送或保存。没有后端，也没有服务器端日志。</span>
+              <span language="es">La configuración, las claves de API y los chats se guardan en el IndexedDB de este navegador, y las claves de API se cifran (al abrir la página por https o desde localhost). Cada clave solo se envía al endpoint de su proveedor, y puedes desactivar su envío o su guardado. Sin backend ni registros en servidores.</span>
+              <span language="ru">Настройки, API-ключи и чаты хранятся в IndexedDB этого браузера, причём API-ключи шифруются (при открытии по https или с localhost). Ключ отправляется только на эндпоинт своего провайдера, а его отправку или сохранение можно отключить. Нет бэкенда и серверных логов.</span>
+              <span language="de">Einstellungen, API-Schlüssel und Chats werden in der IndexedDB dieses Browsers gespeichert, API-Schlüssel dabei verschlüsselt (beim Öffnen über https oder localhost). Ein Schlüssel wird nur an den Endpunkt seines eigenen Anbieters gesendet, und Sie können das Senden oder Speichern abschalten. Kein Backend, keine serverseitige Protokollierung.</span>
             </template>
           </p>
         </div>
@@ -269,12 +269,12 @@
           </h3>
           <p>
             <template type="language-group">
-              <span language="ja">OpenAI互換のエンドポイントなら何でも接続可能。モデル一覧はサーバーから自動取得します。</span>
-              <span language="en">Connect to any OpenAI-compatible endpoint. The model list is fetched automatically from the server.</span>
-              <span language="zh">可连接任何兼容 OpenAI 的接口。模型列表会自动从服务器获取。</span>
-              <span language="es">Conéctate a cualquier endpoint compatible con OpenAI. La lista de modelos se obtiene automáticamente del servidor.</span>
-              <span language="ru">Подключайтесь к любому OpenAI-совместимому эндпоинту. Список моделей автоматически загружается с сервера.</span>
-              <span language="de">Verbinden Sie sich mit jedem OpenAI-kompatiblen Endpunkt. Die Modellliste wird automatisch vom Server abgerufen.</span>
+              <span language="ja">OpenAI互換のエンドポイントなら何でも接続可能。モデル一覧はサーバーから自動取得します。システムプロンプトはモデルごとに保存されます。</span>
+              <span language="en">Connect to any OpenAI-compatible endpoint. The model list is fetched automatically from the server. System prompts are saved per model.</span>
+              <span language="zh">可连接任何兼容 OpenAI 的接口。模型列表会自动从服务器获取。系统提示词会按模型分别保存。</span>
+              <span language="es">Conéctate a cualquier endpoint compatible con OpenAI. La lista de modelos se obtiene automáticamente del servidor. Los prompts de sistema se guardan por modelo.</span>
+              <span language="ru">Подключайтесь к любому OpenAI-совместимому эндпоинту. Список моделей автоматически загружается с сервера. Системные промпты сохраняются отдельно для каждой модели.</span>
+              <span language="de">Verbinden Sie sich mit jedem OpenAI-kompatiblen Endpunkt. Die Modellliste wird automatisch vom Server abgerufen. System-Prompts werden pro Modell gespeichert.</span>
             </template>
           </p>
         </div>
@@ -652,7 +652,27 @@
           <code>npx local-ai-chat-frontend</code>
           <button class="copy-btn" type="button" aria-label="Copy command">
             <svg class="icon-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            <svg class="icon-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          </button>
+        </div>
+      </div>
+      <br>
+      <div class="install-box install-box--wide">
+        <div class="label">
+          <template type="language-group">
+            <span language="ja">ポート変更 / LAN公開（macOS・Linux）</span>
+            <span language="en">Custom port / LAN access (macOS, Linux)</span>
+            <span language="zh">自定义端口 / 局域网访问（macOS、Linux）</span>
+            <span language="es">Puerto personalizado / acceso LAN (macOS, Linux)</span>
+            <span language="ru">Свой порт / доступ по LAN (macOS, Linux)</span>
+            <span language="de">Eigener Port / LAN-Zugriff (macOS, Linux)</span>
+          </template>
+        </div>
+        <div class="code-row">
+          <code>HOST=0.0.0.0 PORT=8080 npx local-ai-chat-frontend</code>
+          <button class="copy-btn" type="button" aria-label="Copy command">
+            <svg class="icon-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
           </button>
         </div>
       </div>
@@ -664,7 +684,7 @@
 docker run -p 80:80 local-ai-chat-frontend</code>
           <button class="copy-btn" type="button" aria-label="Copy command">
             <svg class="icon-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            <svg class="icon-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
           </button>
         </div>
       </div>
@@ -688,8 +708,10 @@ docker run -p 80:80 local-ai-chat-frontend</code>
         <span class="pill">TypeScript (strict)</span>
         <span class="pill">Vite 8</span>
         <span class="pill">Tailwind CSS 4</span>
-        <span class="pill">IndexedDB</span>
+        <span class="pill">IndexedDB (idb)</span>
+        <span class="pill">Zod</span>
         <span class="pill">i18next</span>
+        <span class="pill">date-fns</span>
         <span class="pill">marked + DOMPurify</span>
         <span class="pill">sonner</span>
         <span class="pill">Vitest + Playwright</span>
