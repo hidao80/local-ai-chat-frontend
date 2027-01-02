@@ -39,10 +39,31 @@ async function saveKeyAndReload(
 }
 
 test.describe("API key storage", () => {
-  test("says keys are stored unencrypted in this browser", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByText(/not encrypted/)).toBeVisible();
+  test("stores keys encrypted and says what that does not cover", async ({
+    page,
+  }) => {
+    await saveKeyAndReload(page, "encrypt-me", { saveApiKeys: true });
+    await expect(page.locator("#apikey")).toHaveValue("encrypt-me");
+    const stored = await storedConfig(page);
+    expect(stored).toHaveProperty("encryptedApiKeys");
+    expect(stored).not.toHaveProperty("apiKeys");
+
+    await expect(
+      page.getByText(/encrypted, but anyone who can use this browser/),
+    ).toBeVisible();
     await expect(page.getByText(/saved securely/)).toHaveCount(0);
+  });
+
+  test("says keys are not encrypted where the browser cannot encrypt", async ({
+    page,
+  }) => {
+    // As on a page opened over http from another device
+    await page.addInitScript(() =>
+      Object.defineProperty(Crypto.prototype, "subtle", { value: undefined }),
+    );
+    await saveKeyAndReload(page, "plain", { saveApiKeys: true });
+    await expect(page.locator("#apikey")).toHaveValue("plain");
+    await expect(page.getByText(/API keys are not encrypted/)).toBeVisible();
   });
 
   test("keeps API keys after reload by default", async ({ page }) => {
@@ -71,7 +92,9 @@ test.describe("API key storage", () => {
     await expect
       .poll(async () => (await storedConfig(page))?.saveApiKeys)
       .toBe(false);
-    expect(await storedConfig(page)).not.toHaveProperty("apiKeys");
+    const stored = await storedConfig(page);
+    expect(stored).not.toHaveProperty("apiKeys");
+    expect(stored).not.toHaveProperty("encryptedApiKeys");
 
     await page.reload();
     await expect(page.locator("#provider")).toHaveValue("lmstudio");
@@ -97,7 +120,6 @@ test.describe("Config loading", () => {
     await toChat(page); // saves the config
     expect(await storedConfig(page)).toMatchObject({
       provider: "lmstudio",
-      apiKeys: { lmstudio: "stored-key" },
     });
     await page.reload();
     await expect(page.locator("#provider")).toHaveValue("lmstudio");

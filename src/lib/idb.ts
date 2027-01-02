@@ -25,8 +25,23 @@ export function ensureObjectStore(
 /** How long a request (open + transaction) may take before it is given up. */
 const REQUEST_TIMEOUT_MS = 5_000;
 
-/** The last queued request per database (keyed by its `open` function). */
-const queues = new WeakMap<() => Promise<IDBPDatabase>, Promise<unknown>>();
+/** The last queued task per queue (an object used as its identity). */
+const queues = new WeakMap<object, Promise<unknown>>();
+
+/**
+ * Run `task` once every task queued earlier on `queue` has settled. A failed
+ * task does not stop the queue. A task must not wait for a later task on the
+ * same queue.
+ */
+export function runInOrder<T>(
+  queue: object,
+  task: () => Promise<T>,
+): Promise<T> {
+  const previous = queues.get(queue) ?? Promise.resolve();
+  const result = previous.then(task, task);
+  queues.set(queue, result);
+  return result;
+}
 
 /**
  * Run `operate` against an object store in its own transaction.
@@ -52,11 +67,9 @@ export function runInStore<T, Mode extends IDBTransactionMode>(
   operate: (store: Store<Mode>) => Promise<T>,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<T> {
-  const run = () => runInStoreNow(open, storeName, mode, operate, timeoutMs);
-  const previous = queues.get(open) ?? Promise.resolve();
-  const result = previous.then(run, run);
-  queues.set(open, result);
-  return result;
+  return runInOrder(open, () =>
+    runInStoreNow(open, storeName, mode, operate, timeoutMs),
+  );
 }
 
 const timeoutError = () =>

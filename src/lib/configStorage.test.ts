@@ -40,6 +40,14 @@ async function storeRaw(value: unknown) {
   db.close();
 }
 
+/** The config record exactly as stored. */
+async function readRaw(): Promise<Record<string, unknown>> {
+  const db = await openDB(DB_NAME, 1);
+  const record = await db.get("config", "main");
+  db.close();
+  return record;
+}
+
 /** Make the next object store call abort its transaction instead of running. */
 function abortOn(method: "get" | "put") {
   vi.spyOn(IDBObjectStore.prototype, method).mockImplementation(function (
@@ -58,6 +66,72 @@ describe("configStorage", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  describe("API key encryption", () => {
+    const withKey: StoredConfig = { ...config, apiKeys: { ollama: "secret" } };
+
+    it("stores API keys encrypted with a key that cannot be exported", async () => {
+      await saveConfigToDB(withKey);
+      const raw = await readRaw();
+      expect(raw).not.toHaveProperty("apiKeys");
+      const { key, data } = raw.encryptedApiKeys as {
+        key: CryptoKey;
+        data: ArrayBuffer;
+      };
+      expect(key.extractable).toBe(false);
+      expect(new TextDecoder().decode(data)).not.toContain("secret");
+      expect(await loadConfigFromDB()).toEqual(withKey);
+    });
+
+    it.each([
+      ["apiKeys", { apiKeys: { ollama: "secret" } }],
+      ["the legacy apiKey", { apiKey: "secret" }],
+    ])("encrypts %s stored as plain text on load", async (_, keys) => {
+      await storeRaw({ ...config, ...keys });
+      expect(await loadConfigFromDB()).toMatchObject(keys);
+      // The next load waits for the encryption queued by the first one
+      expect(await loadConfigFromDB()).toMatchObject(keys);
+      const raw = await readRaw();
+      expect(raw).toHaveProperty("encryptedApiKeys");
+      expect(raw).not.toHaveProperty("apiKeys");
+      expect(raw).not.toHaveProperty("apiKey");
+    });
+
+    it("does not bring back keys forgotten right after a save", async () => {
+      const save = saveConfigToDB(withKey);
+      await Promise.all([save, forgetStoredApiKeys()]);
+      const raw = await readRaw();
+      expect(raw).not.toHaveProperty("encryptedApiKeys");
+      expect(raw.saveApiKeys).toBe(false);
+    });
+
+    it("keeps saves in call order", async () => {
+      // The second save has nothing to encrypt, so it would overtake the first
+      await Promise.all([saveConfigToDB(withKey), saveConfigToDB(config)]);
+      expect(await loadConfigFromDB()).toEqual(config);
+    });
+
+    it("loads the rest of the config when the keys cannot be decrypted", async () => {
+      await saveConfigToDB(withKey);
+      const raw = await readRaw();
+      await storeRaw({
+        ...raw,
+        encryptedApiKeys: {
+          ...(raw.encryptedApiKeys as object),
+          data: new ArrayBuffer(32),
+        },
+      });
+      expect(await loadConfigFromDB()).toEqual(config);
+    });
+
+    it("still saves keys where the browser offers no encryption", async () => {
+      vi.stubGlobal("crypto", {});
+      await saveConfigToDB(withKey);
+      expect(await readRaw()).toEqual(withKey);
+      expect(await loadConfigFromDB()).toEqual(withKey);
+    });
   });
 
   describe("happy path", () => {

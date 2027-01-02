@@ -147,6 +147,7 @@ A model of the Settings form and config persistence: provider selection, endpoin
 - **Shape**: one tab, one JS thread; plain Quint with a single `Sys` record (config, view, endpoint draft, in-flight fetches, IndexedDB queue and store, ghost flags).
 - **Granularity**: one action per `await`. The LM Studio model fetch has two requests (`/v1/models`, then the native `/api/v1/models`), so two stages.
 - **Abstraction**: two providers — OpenAI (needs a key) and LM Studio (two-stage fetch, ignores keys). Endpoints (`10` OpenAI default, `11` LM Studio default, `12` custom, `13` half-typed host) and keys (`0` = empty, `3` = half-typed) are small ints. A model list from endpoint `e` selects model `e`. Any fetch may succeed or fail — real OpenAI rejects invalid keys, so OpenAI scenarios assume a valid key (e.g. pasted). Reasoning support, system prompts, language and theme are not modelled (toggling them is "save now").
+- **Key encryption**: not modelled. `configStorage.ts` encrypts before the write and decrypts after the read inside its own queue (`runInOrder`), and the encryption key is part of the same record, so each save and load is still one transaction in call order. Encrypting keys stored by an older version is a write that only happens if the record is unchanged since it was read, and it does not change what a load returns.
 - **Ghost intent**: `userCfg` is the config as last set by the user (or the initial load); properties compare against it to tell user changes from writes made by async completions.
 
 #### Assumptions (`const`)

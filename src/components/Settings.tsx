@@ -15,6 +15,7 @@ import {
 } from "../lib/apiConfig";
 import { mentionsReasoning, parseModelIds } from "../lib/chatApi";
 import { forgetStoredApiKeys } from "../lib/configStorage";
+import { canEncrypt } from "../lib/keyCrypto";
 import {
   fetchLmStudioReasoning,
   findLmStudioReasoning,
@@ -243,7 +244,7 @@ export function Settings({
             {t("settingsTitle")}
           </h2>
           <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-            {t("settingsDesc")}
+            {t(canEncrypt() ? "settingsDesc" : "settingsDescUnencrypted")}
           </p>
         </div>
         <form

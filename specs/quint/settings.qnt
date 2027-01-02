@@ -8,7 +8,8 @@
  *   src/components/Settings.tsx  provider select, endpoint draft + commit (blur/Enter),
  *                             API key, sendApiKey, saveApiKeys, model-list fetch effect
  *   src/lib/apiConfig.ts      getAuthKey / setApiKey / setSendApiKey
- *   src/lib/configStorage.ts  toPersisted (drops apiKeys when saveApiKeys is false)
+ *   src/lib/configStorage.ts  toPersisted (drops apiKeys when saveApiKeys is false,
+ *                             encrypts them otherwise; not modelled, see README.md)
  *
  * One browser tab, one JS thread. Concurrency comes from async completions
  * (model-list fetches, IndexedDB requests) interleaving with user events.

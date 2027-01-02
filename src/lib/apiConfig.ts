@@ -51,7 +51,7 @@ export const apiConfigSchema = z.object({
       llamacpp: false,
     })
     .optional(),
-  /** Whether API keys are persisted to IndexedDB; unset means "save". Keys are stored unencrypted. */
+  /** Whether API keys are persisted to IndexedDB; unset means "save". See `configStorage.ts` for how they are encrypted. */
   saveApiKeys: z.boolean().catch(false).optional(),
   model: z.string().optional().catch(undefined),
   reasoningEffort: reasoningEffortSchema.catch("medium").optional(),
